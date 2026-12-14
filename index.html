@@ -93,6 +93,30 @@
       </div>
     </section>
 
+    <!-- Complete -->
+    <section id="screen-complete" class="screen screen-complete" data-screen="complete" hidden>
+      <div class="column complete">
+        <header class="complete-head">
+          <h2 class="done">Done.</h2>
+          <p id="complete-summary" class="complete-summary"></p>
+        </header>
+
+        <div class="export-bar">
+          <div class="actions export-actions">
+            <button id="btn-copy" type="button" class="btn btn-primary">Copy to clipboard</button>
+            <button id="btn-download-md" type="button" class="btn">Download .md</button>
+            <button id="btn-download-txt" type="button" class="btn btn-quiet">.txt</button>
+            <span class="spacer"></span>
+            <button id="btn-another" type="button" class="btn btn-quiet">Write another</button>
+          </div>
+          <p id="export-msg" class="export-msg" role="status" aria-live="polite"></p>
+        </div>
+
+        <p id="complete-title" class="complete-title" hidden></p>
+        <textarea id="final" class="final" spellcheck="true" aria-label="Completed draft (editable)"></textarea>
+      </div>
+    </section>
+
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

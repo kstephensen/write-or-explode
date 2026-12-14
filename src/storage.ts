@@ -1,0 +1,62 @@
+/** localStorage helpers that never throw (private mode, quota, disabled storage). */
+
+export function readJSON<T>(key: string, fallback: T, storage: Storage = localStorage): T {
+  try {
+    const raw = storage.getItem(key);
+    return raw === null ? fallback : (JSON.parse(raw) as T);
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeJSON(key: string, value: unknown, storage: Storage = localStorage): boolean {
+  try {
+    storage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function remove(key: string, storage: Storage = localStorage): void {
+  try {
+    storage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
+// ---------- Completed draft (the safety net) ----------
+
+export interface CompletedDraft {
+  text: string;
+  title: string;
+  /** ISO timestamp */
+  completedAt: string;
+  elapsedMs: number;
+}
+
+const DRAFT_KEY = "forward.completedDraft";
+
+/**
+ * Only completed drafts are ever stored. A draft in progress lives in memory
+ * only: losing it is the point.
+ */
+export function saveCompletedDraft(d: CompletedDraft, storage?: Storage): boolean {
+  return writeJSON(DRAFT_KEY, d, storage);
+}
+
+export function loadCompletedDraft(storage?: Storage): CompletedDraft | null {
+  const d = readJSON<Partial<CompletedDraft> | null>(DRAFT_KEY, null, storage);
+  if (!d || typeof d.text !== "string") return null;
+  return {
+    text: d.text,
+    title: typeof d.title === "string" ? d.title : "",
+    completedAt: typeof d.completedAt === "string" ? d.completedAt : new Date().toISOString(),
+    elapsedMs: typeof d.elapsedMs === "number" ? d.elapsedMs : 0,
+  };
+}
+
+export function clearCompletedDraft(storage?: Storage): void {
+  remove(DRAFT_KEY, storage);
+}

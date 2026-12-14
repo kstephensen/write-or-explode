@@ -1,0 +1,51 @@
+import { isoDate, slugify } from "./text";
+
+export type DownloadFormat = "md" | "txt";
+
+/** YYYY-MM-DD-<slug or "draft">.<ext> */
+export function draftFilename(title: string, date: Date, ext: DownloadFormat): string {
+  return `${isoDate(date)}-${slugify(title) || "draft"}.${ext}`;
+}
+
+/** File body: the title (H1 in Markdown) as the first line, then the draft. */
+export function draftFileContent(text: string, title: string, format: DownloadFormat): string {
+  const body = text.replace(/\s+$/, "") + "\n";
+  const t = title.trim();
+  if (!t) return body;
+  return format === "md" ? `# ${t}\n\n${body}` : `${t}\n\n${body}`;
+}
+
+/** Copy plain text. Falls back to execCommand where the async API is unavailable (e.g. file://, older Safari). */
+export async function copyText(text: string): Promise<void> {
+  if (navigator.clipboard?.writeText && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      /* fall through */
+    }
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
+  document.body.append(ta);
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  const ok = document.execCommand("copy");
+  ta.remove();
+  if (!ok) throw new Error("Copy failed");
+}
+
+export function downloadText(content: string, filename: string, format: DownloadFormat): void {
+  const type = format === "md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8";
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.rel = "noopener";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

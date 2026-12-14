@@ -1,11 +1,14 @@
 import "./styles.css";
 import { Editor } from "./editor";
+import { copyText, downloadText, draftFileContent, draftFilename, type DownloadFormat } from "./export";
 import { IdleTimer } from "./idleTimer";
 import { ProgressView } from "./progress";
 import { Session } from "./session";
+import { clearCompletedDraft, loadCompletedDraft, saveCompletedDraft, type CompletedDraft } from "./storage";
+import { formatDuration, wordCount } from "./text";
 import { LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
 
-export type ScreenName = "setup" | "writing" | "lost";
+export type ScreenName = "setup" | "writing" | "lost" | "complete";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -129,6 +132,7 @@ function startSession(s: Settings): void {
 function tick(): void {
   if (!session) return;
   progress.render(session);
+  if (session.goalMet()) win();
 }
 
 function setTyping(on: boolean): void {
@@ -190,5 +194,131 @@ $("#btn-lost-settings").addEventListener("click", () => {
   show("setup");
 });
 
+// ---------- Complete ----------
+
+const finalEl = $<HTMLTextAreaElement>("#final");
+const exportMsg = $("#export-msg");
+/** The completed draft on screen, or null. */
+let draft: CompletedDraft | null = null;
+/** True once the current text has been exported (copy, download, Drive). */
+let exported = false;
+
+function win(): void {
+  if (!session || session.phase !== "writing") return;
+  session.win();
+  timer?.stop();
+  editor.setHardcore(false);
+  editor.setDanger(0);
+  setTyping(false);
+  progress.render(session);
+  const d: CompletedDraft = {
+    text: session.text,
+    title: session.settings.title,
+    completedAt: new Date().toISOString(),
+    elapsedMs: session.elapsedMs(),
+  };
+  session = null;
+  showComplete(d, { exported: false, focusEnd: true });
+}
+
+function showComplete(d: CompletedDraft, opts: { exported: boolean; focusEnd?: boolean }): void {
+  draft = d;
+  exported = opts.exported;
+  if (!exported) saveCompletedDraft(d);
+  finalEl.value = d.text;
+  $("#complete-title").textContent = d.title;
+  $("#complete-title").hidden = !d.title;
+  renderSummary();
+  setMessage("");
+  show("complete");
+  autosize();
+  if (opts.focusEnd) {
+    // Editing is unlocked: let the writer finish the sentence they were on.
+    finalEl.focus({ preventScroll: true });
+    finalEl.setSelectionRange(finalEl.value.length, finalEl.value.length);
+  } else {
+    $("#btn-copy").focus();
+  }
+}
+
+function renderSummary(): void {
+  if (!draft) return;
+  const n = wordCount(finalEl.value);
+  const time = draft.elapsedMs ? ` in ${formatDuration(draft.elapsedMs)}` : "";
+  $("#complete-summary").textContent = `${n.toLocaleString()} ${n === 1 ? "word" : "words"}${time}.`;
+}
+
+function autosize(): void {
+  finalEl.style.height = "auto";
+  finalEl.style.height = `${finalEl.scrollHeight}px`;
+}
+
+function setMessage(text: string, kind: "" | "ok" | "error" = "", html = false): void {
+  exportMsg.className = `export-msg ${kind}`;
+  if (html) exportMsg.innerHTML = text;
+  else exportMsg.textContent = text;
+}
+
+/** Mark the current text as exported: it no longer needs the localStorage safety net. */
+function markExported(): void {
+  exported = true;
+  clearCompletedDraft();
+}
+
+finalEl.addEventListener("input", () => {
+  if (!draft) return;
+  draft = { ...draft, text: finalEl.value };
+  // New edits after an export are unexported again.
+  exported = false;
+  saveCompletedDraft(draft);
+  autosize();
+  renderSummary();
+});
+
+$("#btn-copy").addEventListener("click", async () => {
+  if (!draft) return;
+  try {
+    await copyText(finalEl.value);
+    markExported();
+    setMessage("Copied.", "ok");
+  } catch {
+    setMessage("Couldn’t copy automatically. Select the text and copy it, or download it instead.", "error");
+  }
+});
+
+function download(format: DownloadFormat): void {
+  if (!draft) return;
+  const name = draftFilename(draft.title, new Date(draft.completedAt), format);
+  downloadText(draftFileContent(finalEl.value, draft.title, format), name, format);
+  markExported();
+  setMessage(`Downloaded ${name}`, "ok");
+}
+
+$("#btn-download-md").addEventListener("click", () => download("md"));
+$("#btn-download-txt").addEventListener("click", () => download("txt"));
+
+$("#btn-another").addEventListener("click", () => {
+  if (draft && !exported && !confirm("This draft hasn’t been exported. Discard it and start over?")) return;
+  draft = null;
+  clearCompletedDraft();
+  renderSetup();
+  show("setup");
+});
+
+window.addEventListener("beforeunload", (e) => {
+  if (draft && !exported) {
+    e.preventDefault();
+    e.returnValue = ""; // legacy browsers need this to show the prompt
+  }
+});
+
+window.addEventListener("resize", () => {
+  if (draft) autosize();
+});
+
+// ---------- Boot ----------
+
 renderSetup();
-show("setup");
+const saved = loadCompletedDraft();
+if (saved) showComplete(saved, { exported: false });
+else show("setup");
