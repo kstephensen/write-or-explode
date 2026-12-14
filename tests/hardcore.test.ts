@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { HardcoreGuard, shouldBlockInput, shouldBlockKey, type KeyLike } from "../src/hardcore";
+import { richEditable } from "../src/editor";
+import { HardcoreGuard, shouldBlockInput, shouldBlockKey, textareaEditable, type KeyLike } from "../src/hardcore";
+import { readText, renderText } from "../src/richtext";
 
 const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({
   key: k,
@@ -63,13 +65,16 @@ describe("shouldBlockInput", () => {
   );
 });
 
-describe("HardcoreGuard.enforce", () => {
-  let el: HTMLTextAreaElement;
+describe("HardcoreGuard.enforce (contenteditable)", () => {
+  let el: HTMLDivElement;
   let guard: HardcoreGuard;
+  const set = (t: string) => renderText(el, t);
   beforeEach(() => {
-    el = document.createElement("textarea");
+    el = document.createElement("div");
+    el.contentEditable = "true";
     document.body.append(el);
-    guard = new HardcoreGuard(el);
+    renderText(el, "");
+    guard = new HardcoreGuard(richEditable(el));
     guard.attach();
   });
   afterEach(() => {
@@ -77,43 +82,59 @@ describe("HardcoreGuard.enforce", () => {
     el.remove();
   });
 
-  it("accepts appended text", () => {
-    el.value = "hello";
+  it("accepts appended text and new paragraphs", () => {
+    set("hello");
     expect(guard.enforce()).toBe(true);
-    el.value = "hello world";
+    set("hello world\nnext");
     expect(guard.enforce()).toBe(true);
   });
 
   it("reverts deletions and rewrites", () => {
-    el.value = "hello world";
+    set("hello world\nsecond");
     guard.enforce();
-    el.value = "hello worl";
+    set("hello world\nsecon");
     expect(guard.enforce()).toBe(false);
-    expect(el.value).toBe("hello world");
-    el.value = "HELLO world!";
+    expect(readText(el)).toBe("hello world\nsecond");
+    set("HELLO world\nsecond!");
     expect(guard.enforce()).toBe(false);
-    expect(el.value).toBe("hello world");
+    expect(readText(el)).toBe("hello world\nsecond");
   });
 
   it("lets an in-progress IME composition change, but not committed text", () => {
-    el.value = "hi ";
+    set("hi ");
     guard.enforce();
     el.dispatchEvent(new CompositionEvent("compositionstart"));
-    el.value = "hi wor";
+    set("hi wor");
     guard.enforce();
-    el.value = "hi wo"; // backspace within the composing word
+    set("hi wo"); // backspace within the composing word
     expect(guard.enforce()).toBe(true);
-    el.value = "hi"; // reaches into committed text
+    set("hi"); // reaches into committed text
     expect(guard.enforce()).toBe(false);
-    expect(el.value).toBe("hi ");
+    expect(readText(el)).toBe("hi ");
   });
 
   it("does nothing once detached", () => {
-    el.value = "abc";
+    set("abc");
     guard.enforce();
     guard.detach();
-    el.value = "";
+    set("");
     expect(guard.enforce()).toBe(true);
-    expect(el.value).toBe("");
+    expect(readText(el)).toBe("");
+  });
+});
+
+describe("HardcoreGuard.enforce (textarea)", () => {
+  it("works with the textarea adapter too", () => {
+    const ta = document.createElement("textarea");
+    document.body.append(ta);
+    const guard = new HardcoreGuard(textareaEditable(ta));
+    guard.attach();
+    ta.value = "abc";
+    guard.enforce();
+    ta.value = "ab";
+    expect(guard.enforce()).toBe(false);
+    expect(ta.value).toBe("abc");
+    guard.detach();
+    ta.remove();
   });
 });

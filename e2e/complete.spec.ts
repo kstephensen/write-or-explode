@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { editor, open, start, words } from "./helpers";
+import { caretToEndOf, editor, expectText, open, start, words } from "./helpers";
 
 const DRAFT = words(50);
 
@@ -14,7 +14,7 @@ async function winWordsGoal(page: import("@playwright/test").Page, title = "") {
 test("reaching a words goal stops the timer and unlocks editing", async ({ page }) => {
   await winWordsGoal(page);
   const final = page.locator("#final");
-  await expect(final).toHaveValue(DRAFT);
+  await expectText(final, DRAFT);
   await expect(page.locator("#complete-summary")).toContainText("50 words");
   // Timer stopped: idling well past the grace period loses nothing.
   await page.clock.runFor(60_000);
@@ -23,7 +23,7 @@ test("reaching a words goal stops the timer and unlocks editing", async ({ page 
   await final.press("Backspace");
   await final.press("ArrowLeft");
   await final.press("X");
-  await expect(final).toHaveValue(DRAFT.slice(0, -2) + "X" + DRAFT.slice(-2, -1));
+  await expectText(final, DRAFT.slice(0, -2) + "X" + DRAFT.slice(-2, -1));
 });
 
 test("reaching a minutes goal completes the session", async ({ page }) => {
@@ -70,12 +70,12 @@ test("download .txt without a title is named draft", async ({ page }) => {
 
 test("a completed draft survives a refresh until exported", async ({ page }) => {
   await winWordsGoal(page, "Kept");
-  await page.locator("#final").press("End");
+  await caretToEndOf(page.locator("#final"));
   await page.locator("#final").pressSequentially(" edited");
   page.on("dialog", (d) => d.accept());
   await page.reload();
   await expect(page.getByRole("heading", { name: "Done." })).toBeVisible();
-  await expect(page.locator("#final")).toHaveValue(DRAFT + " edited");
+  await expectText(page.locator("#final"), DRAFT + " edited");
   await expect(page.locator("#complete-title")).toHaveText("Kept");
 
   // Once exported and dismissed, it's gone.

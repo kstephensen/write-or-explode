@@ -12,12 +12,12 @@ Write or Explode separates drafting from editing, and it only does the drafting.
 ## How it works
 
 1. **Setup:** pick a goal (1–180 minutes or 50–5,000 words), a grace period (3–15 s), Hardcore mode, Hide text, and an optional prompt or title. There's also a **Random prompt** button. Your last settings are remembered.
-2. **Write:** a dark, full-screen page. The clock starts with your first keystroke.
+2. **Write:** a dark, full-screen page. The clock starts with your first keystroke. Press Enter for a new paragraph, and each paragraph gets a small gap after it, like "space after paragraph" in Word or Docs. The line you're typing stays at a steady height on screen.
 3. **Warning:** after 40% of the grace period with no typing, the text fades toward red. Typing again restores it instantly.
 4. **Lose:** when the grace period runs out, the draft is deleted. It's held only in memory and can't be recovered. You'll see *Gone. Start again.*
 5. **Win:** at the goal the timer stops, editing unlocks and you can export:
    - **Copy to clipboard**: the exact draft as plain text
-   - **Download**: `YYYY-MM-DD-<title-slug or "draft">.md` (title as an H1), or `.txt`
+   - **Download**: `YYYY-MM-DD-<title-slug or "draft">.md` (title as an H1), or `.txt`. Paragraphs are separated by a blank line.
    - **Save to Google Drive**: a new, editable Google Doc in a `Write or Explode Drafts` folder, with an *Open in Google Docs* link
    - **Write another**: back to setup. It asks first if the draft hasn't been exported.
 
@@ -130,6 +130,7 @@ src/session.ts        session state: ready → writing → lost | won
 src/idleTimer.ts      100 ms idle polling, warning level, timeout
 src/hardcore.ts       forward-only rules and the input guard
 src/editor.ts         writing surface, danger fade, hide-text view
+src/richtext.ts       paragraph editor (contenteditable ↔ plain text), caret, typewriter scrolling
 src/progress.ts       progress bar and status line
 src/export.ts         copy, download, filenames
 src/drive.ts          Google Identity Services and Drive REST v3

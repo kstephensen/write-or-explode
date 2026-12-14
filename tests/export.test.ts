@@ -21,6 +21,10 @@ describe("draftFileContent", () => {
   it("puts the title as a plain first line in txt", () => {
     expect(draftFileContent("Body text.", "My Title", "txt")).toBe("My Title\n\nBody text.\n");
   });
+  it("separates paragraphs with a blank line", () => {
+    expect(draftFileContent("One.\nTwo.\n\n\nThree.", "T", "md")).toBe("# T\n\nOne.\n\nTwo.\n\nThree.\n");
+    expect(draftFileContent("One.\nTwo.", "", "txt")).toBe("One.\n\nTwo.\n");
+  });
   it("omits the title line when empty and normalises trailing whitespace", () => {
     expect(draftFileContent("Body\n\n  ", "", "md")).toBe("Body\n");
   });

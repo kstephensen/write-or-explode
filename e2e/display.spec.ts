@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { editor, open, start, words } from "./helpers";
+import { editor, expectText, open, start, words } from "./helpers";
 
 test("progress bar and status line track a words goal", async ({ page }) => {
   await open(page, { goalType: "words", amount: 100 });
@@ -32,7 +32,7 @@ test("hide-text mode shows only the current line but keeps everything", async ({
   await editor(page).pressSequentially("Second line");
   await expect(page.locator("#tail")).toHaveText("Second line");
   await expect(page.locator("#tail")).not.toContainText("First");
-  await expect(editor(page)).toHaveValue("First line of text.\nSecond line");
+  await expectText(editor(page), "First line of text.\nSecond line");
   await editor(page).pressSequentially(" " + "x".repeat(100));
   expect(((await page.locator("#tail").textContent()) ?? "").length).toBe(80);
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { editor, open, start } from "./helpers";
+import { editor, expectText, open, start, textOf } from "./helpers";
 
 test("idle past the grace period deletes the draft", async ({ page }) => {
   await open(page, { grace: 5 });
@@ -9,12 +9,12 @@ test("idle past the grace period deletes the draft", async ({ page }) => {
   await expect(page.locator("#screen-writing")).toHaveClass(/warning/);
   await page.clock.runFor(1200);
   await expect(page.getByText("Gone. Start again.")).toBeVisible();
-  await expect(editor(page)).toHaveValue("");
+  await expectText(editor(page), "");
   await expect(page.locator("#lost-detail")).toHaveText("2 words, deleted.");
 
   await page.getByRole("button", { name: "Start again" }).click();
   await expect(editor(page)).toBeVisible();
-  await expect(editor(page)).toHaveValue("");
+  await expectText(editor(page), "");
 });
 
 test("typing during the warning restores the normal display", async ({ page }) => {
@@ -27,7 +27,7 @@ test("typing during the warning restores the normal display", async ({ page }) =
   await expect(page.locator("#screen-writing")).not.toHaveClass(/warning/);
   await page.clock.runFor(4000);
   await expect(page.getByText("Gone. Start again.")).toBeHidden();
-  await expect(editor(page)).toHaveValue("hellox");
+  await expectText(editor(page), "hellox");
 });
 
 test("the timer does not start until the first keystroke", async ({ page }) => {
@@ -47,5 +47,5 @@ test("a lost draft can't be brought back with undo", async ({ page }) => {
   const mod = process.platform === "darwin" ? "Meta" : "Control";
   await editor(page).press(`${mod}+z`);
   await editor(page).press(`${mod}+z`);
-  await expect(editor(page)).not.toHaveValue(/lost/);
+  await expect.poll(() => textOf(editor(page))).not.toMatch(/lost/);
 });

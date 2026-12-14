@@ -12,6 +12,7 @@
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "DejaVu Sans", sans-serif;
   --measure: 70ch;
   --text-size: 20px;
+  --paragraph-gap: 0.75em;
   color-scheme: dark;
 }
 
@@ -301,11 +302,11 @@ input[type="range"] {
   flex: 1;
   width: 100%;
   min-height: 0;
-  resize: none;
   border: 0;
   outline: none;
   background: transparent;
   padding: 0 0 40vh;
+  white-space: pre-wrap;
   font-family: var(--serif);
   font-size: var(--text-size);
   line-height: 1.7;
@@ -322,10 +323,25 @@ input[type="range"] {
   display: none;
 }
 
-.editor::placeholder {
+/* Placeholder: contenteditable has none, so draw one over the empty first paragraph. */
+.editor.empty > div:first-child {
+  position: relative;
+}
+
+.editor.empty > div:first-child::before {
+  content: "Start typing. The clock starts with your first keystroke.";
+  position: absolute;
+  inset: 0 auto auto 0;
   color: var(--fg-faint);
   font-style: italic;
-  opacity: 1;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* "Space after paragraph": a small gap each time you press Enter. */
+.editor > div,
+.final > div {
+  margin: 0 0 var(--paragraph-gap);
 }
 
 .screen-writing.warning .editor {
@@ -560,16 +576,16 @@ body.typing .status {
 .final {
   width: 100%;
   min-height: 60vh;
-  resize: none;
   border: 0;
   outline: none;
   background: transparent;
-  padding: 0 0 30vh;
+  /* Room below the last line so it can sit mid-screen while you type. */
+  padding: 0 0 50vh;
   font-family: var(--serif);
   font-size: var(--text-size);
   line-height: 1.7;
   caret-color: var(--accent);
-  overflow: hidden;
+  white-space: pre-wrap;
   overflow-wrap: break-word;
 }
 

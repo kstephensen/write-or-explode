@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { editor, open, start } from "./helpers";
+import { editor, expectText, open, start } from "./helpers";
 
 const MOD = process.platform === "darwin" ? "Meta" : "Control";
 
@@ -35,7 +35,7 @@ test.describe("hardcore mode", () => {
     test(`${key} cannot remove or rewind text`, async ({ page }) => {
       await editor(page).press(key);
       await editor(page).pressSequentially("!");
-      await expect(editor(page)).toHaveValue("The quick brown fox!");
+      await expectText(editor(page), "The quick brown fox!");
     });
   }
 
@@ -46,7 +46,7 @@ test.describe("hardcore mode", () => {
       el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
     });
     await editor(page).press(`${MOD}+v`);
-    await expect(editor(page)).toHaveValue("The quick brown fox");
+    await expectText(editor(page), "The quick brown fox");
   });
 
   test("clicking into the middle keeps the caret at the end", async ({ page }) => {
@@ -54,13 +54,19 @@ test.describe("hardcore mode", () => {
     await page.mouse.click(box.x + 10, box.y + 10);
     await page.mouse.dblclick(box.x + 40, box.y + 10);
     await editor(page).pressSequentially("!");
-    await expect(editor(page)).toHaveValue("The quick brown fox!");
+    await expectText(editor(page), "The quick brown fox!");
   });
 
   test("programmatic selection is collapsed to the end before typing", async ({ page }) => {
-    await editor(page).evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 3));
+    await editor(page).evaluate((el) => {
+      const r = document.createRange();
+      r.setStart(el.querySelector("div")!.firstChild!, 0);
+      r.setEnd(el.querySelector("div")!.firstChild!, 3);
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(r);
+    });
     await editor(page).pressSequentially("!");
-    await expect(editor(page)).toHaveValue("The quick brown fox!");
+    await expectText(editor(page), "The quick brown fox!");
   });
 
   test("beforeinput deletions (mobile keyboards) are cancelled", async ({ page }) => {
@@ -73,11 +79,11 @@ test.describe("hardcore mode", () => {
   });
 
   test("non-cancelable backwards edits are reverted", async ({ page }) => {
-    await editor(page).evaluate((el: HTMLTextAreaElement) => {
-      el.value = "The quick";
+    await editor(page).evaluate((el) => {
+      el.querySelector("div")!.textContent = "The quick";
       el.dispatchEvent(new InputEvent("input", { inputType: "deleteContentBackward", bubbles: true }));
     });
-    await expect(editor(page)).toHaveValue("The quick brown fox");
+    await expectText(editor(page), "The quick brown fox");
   });
 
   test("drop is blocked", async ({ page }) => {
@@ -87,7 +93,7 @@ test.describe("hardcore mode", () => {
       return !el.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
     });
     expect(prevented).toBe(true);
-    await expect(editor(page)).toHaveValue("The quick brown fox");
+    await expectText(editor(page), "The quick brown fox");
   });
 });
 
@@ -96,5 +102,5 @@ test("with hardcore off, backspace works", async ({ page }) => {
   await start(page);
   await editor(page).pressSequentially("abc");
   await editor(page).press("Backspace");
-  await expect(editor(page)).toHaveValue("ab");
+  await expectText(editor(page), "ab");
 });

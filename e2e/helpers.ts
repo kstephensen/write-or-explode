@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export interface SetupOptions {
   goalType?: "minutes" | "words";
@@ -40,4 +40,35 @@ export const editor = (page: Page) => page.locator("#editor");
 
 export function words(n: number): string {
   return Array.from({ length: n }, (_, i) => `w${i}`).join(" ");
+}
+
+/**
+ * Plain text of a paragraph editor (one <div> per paragraph, "\n" between).
+ * Mirrors src/richtext.ts readText for the canonical DOM.
+ */
+export function textOf(locator: Locator): Promise<string> {
+  return locator.evaluate((root) => {
+    const paras = Array.from(root.childNodes).map((n) =>
+      n.nodeName === "DIV" ? (n.textContent ?? "") : (n.textContent ?? ""),
+    );
+    return paras.length === 1 && paras[0] === "" ? "" : paras.join("\n");
+  });
+}
+
+export async function expectText(locator: Locator, expected: string | RegExp): Promise<void> {
+  if (typeof expected === "string") await expect.poll(() => textOf(locator)).toBe(expected);
+  else await expect.poll(() => textOf(locator)).toMatch(expected);
+}
+
+/** Put the caret at the very end of an editor. */
+export async function caretToEndOf(locator: Locator): Promise<void> {
+  await locator.evaluate((root) => {
+    (root as HTMLElement).focus();
+    const r = document.createRange();
+    r.selectNodeContents(root);
+    r.collapse(false);
+    const sel = getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(r);
+  });
 }

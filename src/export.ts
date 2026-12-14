@@ -7,9 +7,22 @@ export function draftFilename(title: string, date: Date, ext: DownloadFormat): s
   return `${isoDate(date)}-${slugify(title) || "draft"}.${ext}`;
 }
 
+/**
+ * Paragraphs are single line breaks in the editor. In files, separate them
+ * with a blank line, which Markdown needs to see separate paragraphs and
+ * which reads well as plain text.
+ */
+export function spaceParagraphs(text: string): string {
+  return text
+    .split("\n")
+    .map((p) => p.replace(/\s+$/, ""))
+    .filter((p) => p.length > 0)
+    .join("\n\n");
+}
+
 /** File body: the title (H1 in Markdown) as the first line, then the draft. */
 export function draftFileContent(text: string, title: string, format: DownloadFormat): string {
-  const body = text.replace(/\s+$/, "") + "\n";
+  const body = spaceParagraphs(text) + "\n";
   const t = title.trim();
   if (!t) return body;
   return format === "md" ? `# ${t}\n\n${body}` : `${t}\n\n${body}`;

@@ -63,8 +63,32 @@ export function shouldBlockInput(inputType: string): boolean {
   return inputType.startsWith("delete") || BLOCKED_INPUT_TYPES.has(inputType);
 }
 
+/** The editing surface the guard protects (a contenteditable or a textarea). */
+export interface Editable {
+  readonly el: HTMLElement;
+  read(): string;
+  /** Replace the whole text and leave the caret at the end. */
+  write(text: string): void;
+  caretToEnd(): void;
+  caretAtEnd(): boolean;
+}
+
+/** Adapter for a plain <textarea>. */
+export function textareaEditable(el: HTMLTextAreaElement): Editable {
+  return {
+    el,
+    read: () => el.value,
+    write: (t) => {
+      el.value = t;
+      el.setSelectionRange(t.length, t.length);
+    },
+    caretToEnd: () => el.setSelectionRange(el.value.length, el.value.length),
+    caretAtEnd: () => el.selectionStart === el.value.length && el.selectionEnd === el.value.length,
+  };
+}
+
 /**
- * Attaches forward-only rules to a textarea. Besides blocking events, it
+ * Attaches forward-only rules to an editor. Besides blocking events, it
  * enforces an invariant on every input: the text must still start with the
  * last accepted text. That catches anything the event filters miss (some
  * mobile keyboards send non-cancelable composition edits).
@@ -75,7 +99,7 @@ export class HardcoreGuard {
   private attached = false;
   private readonly cleanups: Array<() => void> = [];
 
-  constructor(private readonly el: HTMLTextAreaElement) {}
+  constructor(private readonly ed: Editable) {}
 
   get active(): boolean {
     return this.attached;
@@ -84,11 +108,11 @@ export class HardcoreGuard {
   attach(): void {
     if (this.attached) return;
     this.attached = true;
-    this.accepted = this.el.value;
-    const el = this.el;
+    this.accepted = this.ed.read();
+    const el = this.ed.el;
     const block = (e: Event) => {
       e.preventDefault();
-      e.stopPropagation();
+      e.stopImmediatePropagation();
     };
 
     this.on(el, "keydown", (e) => {
@@ -96,7 +120,7 @@ export class HardcoreGuard {
     });
     this.on(el, "beforeinput", (e) => {
       const ie = e as InputEvent;
-      if (shouldBlockInput(ie.inputType)) block(e);
+      if (shouldBlockInput(ie.inputType) || ie.inputType.startsWith("format")) block(e);
       else this.pinCaret();
     });
     for (const type of ["paste", "cut", "drop", "dragstart", "dragover", "contextmenu"]) {
@@ -135,14 +159,13 @@ export class HardcoreGuard {
    */
   enforce(): boolean {
     if (!this.attached) return true;
-    const value = this.el.value;
+    const value = this.ed.read();
     if (value.startsWith(this.accepted)) {
       // While an IME is composing, the in-progress word may still change.
       if (!this.composing) this.accepted = value;
       return true;
     }
-    this.el.value = this.accepted;
-    this.pinCaret();
+    this.ed.write(this.accepted);
     return false;
   }
 
@@ -152,10 +175,8 @@ export class HardcoreGuard {
   }
 
   private pinCaret(): void {
-    const end = this.el.value.length;
-    if (this.el.selectionStart !== end || this.el.selectionEnd !== end) {
-      this.el.setSelectionRange(end, end);
-    }
+    if (this.composing) return;
+    if (!this.ed.caretAtEnd()) this.ed.caretToEnd();
   }
 
   private on(target: EventTarget, type: string, fn: (e: Event) => void): void {

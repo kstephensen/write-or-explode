@@ -1,6 +1,7 @@
 import "./styles.css";
 import { DriveAuth, DriveError, getClientId, loadGis, saveDraftToDrive } from "./drive";
 import { Editor } from "./editor";
+import { caretToEnd, initEditing, plainTextBehaviour, readText, renderText, typewriter } from "./richtext";
 import { copyText, downloadText, draftFileContent, draftFilename, type DownloadFormat } from "./export";
 import { IdleTimer } from "./idleTimer";
 import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./fullscreen";
@@ -130,7 +131,8 @@ form.addEventListener("submit", (e) => {
 
 // ---------- Writing ----------
 
-const editor = new Editor($<HTMLTextAreaElement>("#editor"), $("#screen-writing"), $("#tail"));
+initEditing();
+const editor = new Editor($("#editor"), $("#screen-writing"), $("#tail"));
 const progress = new ProgressView($(".progress"), $("#progress-fill"), $("#status"));
 const sessionTitle = $("#session-title");
 let session: Session | null = null;
@@ -173,11 +175,11 @@ editor.el.addEventListener("input", () => {
   if (!session?.active || !timer) return;
   if (!editor.guard.enforce()) return; // hardcore: a backwards edit was reverted
   if (session.phase === "ready") timer.start();
-  session.input(editor.value);
+  const value = editor.value;
+  session.input(value);
   timer.poke();
   editor.setDanger(0);
-  editor.scrollToEnd();
-  editor.renderTail();
+  editor.afterInput(value);
   setTyping(true);
   tick();
 });
@@ -185,7 +187,7 @@ editor.el.addEventListener("input", () => {
 // Keep focus in the editor: clicks elsewhere on the writing screen, or
 // keystrokes while focus has wandered, go back to the draft.
 $("#screen-writing").addEventListener("mousedown", (e) => {
-  if (e.target !== editor.el && session?.active) {
+  if (!editor.el.contains(e.target as Node) && session?.active) {
     e.preventDefault();
     editor.focus();
   }
@@ -237,7 +239,17 @@ $("#btn-lost-settings").addEventListener("click", () => {
 
 // ---------- Complete ----------
 
-const finalEl = $<HTMLTextAreaElement>("#final");
+const finalEl = $("#final");
+plainTextBehaviour(finalEl);
+const finalText = () => readText(finalEl);
+// Keep the line you're typing at a steady height instead of letting the
+// browser push it to the bottom edge of the window.
+const finalScroll = typewriter(finalEl, {
+  top: () => 0,
+  height: () => window.innerHeight,
+  scrollBy: (dy) => window.scrollBy(0, dy),
+});
+finalEl.addEventListener("beforeinput", () => finalScroll.before());
 const exportMsg = $("#export-msg");
 /** The completed draft on screen, or null. */
 let draft: CompletedDraft | null = null;
@@ -274,18 +286,18 @@ function showComplete(d: CompletedDraft, opts: { exported: boolean; focusEnd?: b
   draft = d;
   exported = opts.exported;
   if (!exported) saveCompletedDraft(d);
-  finalEl.value = d.text;
+  renderText(finalEl, d.text);
   $("#complete-title").textContent = d.title;
   $("#complete-title").hidden = !d.title;
   renderSummary();
   setMessage("");
   show("complete");
   if (driveAvailable()) loadGis().catch(() => {}); // warm up so the consent popup opens on click
-  autosize();
   if (opts.focusEnd) {
     // Editing is unlocked: let the writer finish the sentence they were on.
     finalEl.focus({ preventScroll: true });
-    finalEl.setSelectionRange(finalEl.value.length, finalEl.value.length);
+    caretToEnd(finalEl);
+    finalScroll.after(); // bring the end of the draft into view, mid-screen
   } else {
     $("#btn-copy").focus();
   }
@@ -293,14 +305,9 @@ function showComplete(d: CompletedDraft, opts: { exported: boolean; focusEnd?: b
 
 function renderSummary(): void {
   if (!draft) return;
-  const n = wordCount(finalEl.value);
+  const n = wordCount(finalText());
   const time = draft.elapsedMs ? ` in ${formatDuration(draft.elapsedMs)}` : "";
   $("#complete-summary").textContent = `${n.toLocaleString()} ${n === 1 ? "word" : "words"}${time}.`;
-}
-
-function autosize(): void {
-  finalEl.style.height = "auto";
-  finalEl.style.height = `${finalEl.scrollHeight}px`;
 }
 
 function setMessage(content: string | Node, kind: "" | "ok" | "error" = ""): void {
@@ -316,18 +323,18 @@ function markExported(): void {
 
 finalEl.addEventListener("input", () => {
   if (!draft) return;
-  draft = { ...draft, text: finalEl.value };
+  draft = { ...draft, text: finalText() };
   // New edits after an export are unexported again.
   exported = false;
   saveCompletedDraft(draft);
-  autosize();
+  finalScroll.after();
   renderSummary();
 });
 
 $("#btn-copy").addEventListener("click", async () => {
   if (!draft) return;
   try {
-    await copyText(finalEl.value);
+    await copyText(finalText());
     markExported();
     setMessage("Copied.", "ok");
   } catch {
@@ -338,7 +345,7 @@ $("#btn-copy").addEventListener("click", async () => {
 function download(format: DownloadFormat): void {
   if (!draft) return;
   const name = draftFilename(draft.title, new Date(draft.completedAt), format);
-  downloadText(draftFileContent(finalEl.value, draft.title, format), name, format);
+  downloadText(draftFileContent(finalText(), draft.title, format), name, format);
   markExported();
   setMessage(`Downloaded ${name}`, "ok");
 }
@@ -366,7 +373,7 @@ btnDrive.addEventListener("click", () => {
     setMessage("Google Drive needs the app served over http(s) (npm run dev / preview). Copy and Download still work.", "error");
     return;
   }
-  const snapshot = { text: finalEl.value, title: draft.title, date: new Date(draft.completedAt) };
+  const snapshot = { text: finalText(), title: draft.title, date: new Date(draft.completedAt) };
   btnDrive.disabled = true;
   setMessage("Connecting to Google…");
   // requestToken() is called synchronously inside the click so the popup isn't blocked.
@@ -377,7 +384,7 @@ btnDrive.addEventListener("click", () => {
       return saveDraftToDrive(token, snapshot);
     })
     .then((doc) => {
-      if (finalEl.value === snapshot.text) markExported();
+      if (finalText() === snapshot.text) markExported();
       const link = document.createElement("a");
       link.href = doc.webViewLink;
       link.target = "_blank";
@@ -410,10 +417,6 @@ window.addEventListener("beforeunload", (e) => {
     e.preventDefault();
     e.returnValue = ""; // legacy browsers need this to show the prompt
   }
-});
-
-window.addEventListener("resize", () => {
-  if (draft) autosize();
 });
 
 // ---------- Fullscreen ----------

@@ -14,6 +14,14 @@ Browsers: ☐ Chrome (current) ☐ Safari (current) ☐ Chromium kiosk on Raspbe
 - [ ] Stop again and let the grace period run out. The screen shows **"Gone. Start again."** with the number of words deleted.
 - [ ] Click **Start again**. The editor is empty. With Hardcore off, Cmd/Ctrl+Z does **not** bring the text back. Refresh: the text isn't anywhere.
 
+## 1b. Paragraphs and scrolling
+
+- [ ] Press Enter while writing. A new paragraph starts with a small gap after the previous one (smaller than a blank line). Shift+Enter does the same.
+- [ ] Keep writing past a screenful. The line you're typing settles a bit above the middle of the screen and stays there.
+- [ ] On the Done screen, click into a word in the middle of the draft and type. The page doesn't scroll.
+- [ ] On the Done screen, keep typing at the end. The typing line stays at a steady height instead of sitting at the bottom edge.
+- [ ] Cmd/Ctrl+B and Cmd/Ctrl+I don't add bold or italics. Pasting formatted text on the Done screen pastes plain text.
+
 ## 2. Hardcore mode: nothing can delete or move back through text
 
 With Hardcore **on**, type a few words, then try each of these. After each one, type a character: it must land at the very end, and no earlier text may change.
@@ -45,7 +53,7 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 ## 5. Download creates a correctly named file
 
 - [ ] With a title like *On Boredom, Mostly*, **Download .md** saves `YYYY-MM-DD-on-boredom-mostly.md` with today's date.
-- [ ] The file starts with `# On Boredom, Mostly`, a blank line, then the draft.
+- [ ] The file starts with `# On Boredom, Mostly`, a blank line, then the draft, with a blank line between paragraphs.
 - [ ] With no title, the file is named `YYYY-MM-DD-draft.md` and has no heading.
 - [ ] **.txt** saves the same name with `.txt` and a plain first-line title.
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { editor, open, start, words } from "./helpers";
+import { editor, expectText, open, start, words } from "./helpers";
 
 const DRAFT = words(50);
 
@@ -98,7 +98,7 @@ test("upload failure keeps the draft and Copy/Download still work", async ({ pag
   await page.getByRole("button", { name: "Save to Google Drive" }).click();
   await expect(page.locator("#export-msg")).toHaveClass(/error/);
   await expect(page.locator("#export-msg")).toContainText("Your draft is still here");
-  await expect(page.locator("#final")).toHaveValue(DRAFT);
+  await expectText(page.locator("#final"), DRAFT);
   expect(await page.evaluate(() => localStorage.getItem("woe.completedDraft"))).toContain("w49");
   await expect(page.getByRole("button", { name: "Save to Google Drive" })).toBeEnabled();
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download .md" }).click()]);
@@ -112,7 +112,7 @@ for (const mode of ["deny", "closed"] as const) {
     await page.evaluate((m) => ((window as unknown as { __gisMode: string }).__gisMode = m), mode);
     await page.getByRole("button", { name: "Save to Google Drive" }).click();
     await expect(page.locator("#export-msg")).toHaveClass(/error/);
-    await expect(page.locator("#final")).toHaveValue(DRAFT);
+    await expectText(page.locator("#final"), DRAFT);
     expect(requests).toHaveLength(0);
   });
 }
@@ -122,5 +122,5 @@ test("Google sign-in script blocked shows an error", async ({ page }) => {
   await win(page);
   await page.getByRole("button", { name: "Save to Google Drive" }).click();
   await expect(page.locator("#export-msg")).toContainText("Couldn’t load Google sign-in");
-  await expect(page.locator("#final")).toHaveValue(DRAFT);
+  await expectText(page.locator("#final"), DRAFT);
 });

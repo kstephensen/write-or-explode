@@ -71,16 +71,18 @@
       </div>
       <div class="column writing">
         <p id="session-title" class="session-title" hidden></p>
-        <textarea
+        <div
           id="editor"
-          class="editor"
+          class="editor empty"
+          contenteditable="true"
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Draft"
           spellcheck="false"
-          autocomplete="off"
           autocorrect="off"
           autocapitalize="sentences"
-          aria-label="Draft"
-          placeholder="Start typing. The clock starts with your first keystroke."
-        ></textarea>
+          translate="no"
+        ></div>
         <p id="tail" class="tail" aria-hidden="true" hidden></p>
       </div>
       <footer id="status" class="status" aria-live="off"></footer>
@@ -119,7 +121,16 @@
         </div>
 
         <p id="complete-title" class="complete-title" hidden></p>
-        <textarea id="final" class="final" spellcheck="true" aria-label="Completed draft (editable)"></textarea>
+        <div
+          id="final"
+          class="final"
+          contenteditable="true"
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Completed draft (editable)"
+          spellcheck="true"
+          translate="no"
+        ></div>
       </div>
     </section>
 
