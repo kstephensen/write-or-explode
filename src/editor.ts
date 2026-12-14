@@ -2,11 +2,27 @@
  * The writing surface: a textarea, plus the visual danger state. Hardcore
  * guards and hide-text mode attach here.
  */
+import { HardcoreGuard } from "./hardcore";
+
 export class Editor {
+  readonly guard: HardcoreGuard;
+
   constructor(
     readonly el: HTMLTextAreaElement,
     private readonly screen: HTMLElement,
-  ) {}
+  ) {
+    this.guard = new HardcoreGuard(el);
+  }
+
+  /** Turn forward-only rules on or off. */
+  setHardcore(on: boolean): void {
+    if (on) {
+      this.guard.reset(this.el.value);
+      this.guard.attach();
+    } else {
+      this.guard.detach();
+    }
+  }
 
   get value(): string {
     return this.el.value;
@@ -14,6 +30,7 @@ export class Editor {
 
   reset(): void {
     this.el.value = "";
+    this.guard.reset("");
     this.setDanger(0);
   }
 

@@ -114,6 +114,7 @@ function startSession(s: Settings): void {
     onTimeout: lose,
   });
   editor.reset();
+  editor.setHardcore(s.hardcore);
   sessionTitle.textContent = s.title;
   sessionTitle.hidden = !s.title;
   show("writing");
@@ -131,6 +132,7 @@ function setTyping(on: boolean): void {
 
 editor.el.addEventListener("input", () => {
   if (!session?.active || !timer) return;
+  if (!editor.guard.enforce()) return; // hardcore: a backwards edit was reverted
   if (session.phase === "ready") timer.start();
   session.input(editor.value);
   timer.poke();
@@ -138,6 +140,21 @@ editor.el.addEventListener("input", () => {
   editor.scrollToEnd();
   setTyping(true);
   tick();
+});
+
+// Keep focus in the editor: clicks elsewhere on the writing screen, or
+// keystrokes while focus has wandered, go back to the draft.
+$("#screen-writing").addEventListener("mousedown", (e) => {
+  if (e.target !== editor.el && session?.active) {
+    e.preventDefault();
+    editor.focus();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (session?.active && document.activeElement !== editor.el && !$("#screen-writing").hidden) {
+    editor.focus();
+    if (editor.guard.active && e.key.length !== 1 && e.key !== "Enter") e.preventDefault();
+  }
 });
 
 // Moving the mouse briefly reveals the cursor again.
@@ -153,6 +170,7 @@ function lose(): void {
   const words = session.words();
   session.lose();
   timer?.stop();
+  editor.setHardcore(false);
   editor.reset();
   setTyping(false);
   $("#lost-detail").textContent = words > 0 ? `${words.toLocaleString()} ${words === 1 ? "word" : "words"}, deleted.` : "";
