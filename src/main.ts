@@ -1,6 +1,7 @@
 import "./styles.css";
 import { Editor } from "./editor";
 import { IdleTimer } from "./idleTimer";
+import { ProgressView } from "./progress";
 import { Session } from "./session";
 import { LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
 
@@ -96,7 +97,8 @@ form.addEventListener("submit", (e) => {
 
 // ---------- Writing ----------
 
-const editor = new Editor($<HTMLTextAreaElement>("#editor"), $("#screen-writing"));
+const editor = new Editor($<HTMLTextAreaElement>("#editor"), $("#screen-writing"), $("#tail"));
+const progress = new ProgressView($(".progress"), $("#progress-fill"), $("#status"));
 const sessionTitle = $("#session-title");
 let session: Session | null = null;
 let timer: IdleTimer | null = null;
@@ -115,6 +117,8 @@ function startSession(s: Settings): void {
   });
   editor.reset();
   editor.setHardcore(s.hardcore);
+  editor.setHideText(s.hideText);
+  progress.render(session);
   sessionTitle.textContent = s.title;
   sessionTitle.hidden = !s.title;
   show("writing");
@@ -123,7 +127,8 @@ function startSession(s: Settings): void {
 
 /** Per-tick refresh while writing (progress, goal check). */
 function tick(): void {
-  // Filled in by progress and completion milestones.
+  if (!session) return;
+  progress.render(session);
 }
 
 function setTyping(on: boolean): void {
@@ -138,6 +143,7 @@ editor.el.addEventListener("input", () => {
   timer.poke();
   editor.setDanger(0);
   editor.scrollToEnd();
+  editor.renderTail();
   setTyping(true);
   tick();
 });

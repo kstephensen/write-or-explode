@@ -61,6 +61,9 @@
 
     <!-- Writing -->
     <section id="screen-writing" class="screen screen-writing" data-screen="writing" hidden>
+      <div class="progress" role="progressbar" aria-label="Progress toward goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
       <div class="column writing">
         <p id="session-title" class="session-title" hidden></p>
         <textarea
@@ -73,7 +76,9 @@
           aria-label="Draft"
           placeholder="Start typing. The clock starts with your first keystroke."
         ></textarea>
+        <p id="tail" class="tail" aria-hidden="true" hidden></p>
       </div>
+      <footer id="status" class="status" aria-live="off"></footer>
     </section>
 
     <!-- Lost -->

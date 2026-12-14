@@ -3,15 +3,33 @@
  * guards and hide-text mode attach here.
  */
 import { HardcoreGuard } from "./hardcore";
+import { visibleTail } from "./text";
 
 export class Editor {
   readonly guard: HardcoreGuard;
+  private hideText = false;
 
   constructor(
     readonly el: HTMLTextAreaElement,
     private readonly screen: HTMLElement,
+    private readonly tail: HTMLElement,
   ) {
     this.guard = new HardcoreGuard(el);
+  }
+
+  /** Hide-text mode: show only the current line; the full text stays in the textarea. */
+  setHideText(on: boolean): void {
+    this.hideText = on;
+    this.screen.classList.toggle("hide-text", on);
+    this.tail.hidden = !on;
+    this.renderTail();
+  }
+
+  renderTail(): void {
+    if (!this.hideText) return;
+    const tail = visibleTail(this.el.value);
+    this.tail.textContent = tail;
+    this.tail.classList.toggle("empty", this.el.value.length === 0);
   }
 
   /** Turn forward-only rules on or off. */
@@ -32,6 +50,7 @@ export class Editor {
     this.el.value = "";
     this.guard.reset("");
     this.setDanger(0);
+    this.renderTail();
   }
 
   focus(): void {
