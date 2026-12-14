@@ -9,6 +9,8 @@ export default defineConfig({
     command: "npm run dev",
     url: "http://localhost:5173",
     reuseExistingServer: true,
+    // A dummy client ID so the Drive button is live; Google is mocked in tests.
+    env: { VITE_GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com" },
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
