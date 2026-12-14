@@ -36,3 +36,14 @@ test("hide-text mode shows only the current line but keeps everything", async ({
   await editor(page).pressSequentially(" " + "x".repeat(100));
   expect(((await page.locator("#tail").textContent()) ?? "").length).toBe(80);
 });
+
+test("chrome hides while typing and returns when the mouse moves", async ({ page }) => {
+  await open(page, { goalType: "words", amount: 500, grace: 15 });
+  await start(page);
+  await page.mouse.move(100, 100);
+  await editor(page).pressSequentially("typing along steadily now");
+  await expect(page.locator("body")).toHaveClass(/typing/);
+  await expect(page.locator("#status")).toHaveCSS("opacity", "0");
+  await page.mouse.move(400, 300);
+  await expect(page.locator("body")).not.toHaveClass(/typing/);
+});

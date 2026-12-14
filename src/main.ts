@@ -196,9 +196,13 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// Moving the mouse briefly reveals the cursor again.
-document.addEventListener("mousemove", () => {
-  if (!document.body.classList.contains("typing")) return;
+// Moving the mouse briefly reveals the cursor again. Safari fires synthetic
+// mousemoves when layout shifts under a still pointer, so require real movement.
+let lastPointer = { x: -1, y: -1 };
+document.addEventListener("mousemove", (e) => {
+  const moved = Math.abs(e.screenX - lastPointer.x) + Math.abs(e.screenY - lastPointer.y);
+  lastPointer = { x: e.screenX, y: e.screenY };
+  if (moved < 4 || !document.body.classList.contains("typing")) return;
   setTyping(false);
   clearTimeout(typingTimeout);
   typingTimeout = setTimeout(() => session?.phase === "writing" && setTyping(true), 1500);
