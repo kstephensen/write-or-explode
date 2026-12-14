@@ -200,8 +200,8 @@ document.addEventListener("keydown", (e) => {
 // mousemoves when layout shifts under a still pointer, so require real movement.
 let lastPointer = { x: -1, y: -1 };
 document.addEventListener("mousemove", (e) => {
-  const moved = Math.abs(e.screenX - lastPointer.x) + Math.abs(e.screenY - lastPointer.y);
-  lastPointer = { x: e.screenX, y: e.screenY };
+  const moved = Math.abs(e.clientX - lastPointer.x) + Math.abs(e.clientY - lastPointer.y);
+  lastPointer = { x: e.clientX, y: e.clientY };
   if (moved < 4 || !document.body.classList.contains("typing")) return;
   setTyping(false);
   clearTimeout(typingTimeout);
