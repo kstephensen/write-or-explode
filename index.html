@@ -13,8 +13,12 @@
     <section id="screen-setup" class="screen" data-screen="setup">
       <div class="column setup">
         <header class="masthead">
-          <h1>Forward</h1>
+          <div class="masthead-row">
+            <h1>Forward</h1>
+            <button id="btn-fullscreen" type="button" class="btn btn-quiet btn-small" title="Full screen (F)">Full screen</button>
+          </div>
           <p class="tagline">Write forward. Don’t stop. Edit later.</p>
+          <p id="stats" class="stats" hidden></p>
         </header>
 
         <form id="setup-form" class="setup-form" autocomplete="off" novalidate>
@@ -51,6 +55,7 @@
             <label for="title">Prompt or title <span class="optional">optional</span></label>
             <div class="title-row">
               <input id="title" name="title" type="text" maxlength="200" placeholder="What are you writing about?" />
+              <button id="btn-prompt" type="button" class="btn">Random prompt</button>
             </div>
           </div>
 

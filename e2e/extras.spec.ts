@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+import prompts from "../src/prompts.json" with { type: "json" };
+import { editor, open, start, words } from "./helpers";
+
+test("Random prompt fills the title from the prompt list and is remembered", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Random prompt" }).click();
+  const title = await page.locator("#title").inputValue();
+  expect(prompts).toContain(title);
+  await page.reload();
+  await expect(page.locator("#title")).toHaveValue(title);
+});
+
+test("settings are remembered between visits", async ({ page }) => {
+  await open(page, { goalType: "minutes", amount: 15 });
+  await page.getByText("words", { exact: true }).click();
+  await page.locator("#goal-amount").fill("750");
+  await page.locator("#goal-amount").blur();
+  await page.locator("#grace").fill("9");
+  await page.getByLabel(/Hide text/).check();
+  await page.getByLabel(/Hardcore/).uncheck();
+  await page.reload();
+  await expect(page.locator('input[value="words"]')).toBeChecked();
+  await expect(page.locator("#goal-amount")).toHaveValue("750");
+  await expect(page.locator("#grace")).toHaveValue("9");
+  await expect(page.getByLabel(/Hide text/)).toBeChecked();
+  await expect(page.getByLabel(/Hardcore/)).not.toBeChecked();
+});
+
+test("out-of-range goals are clamped", async ({ page }) => {
+  await open(page, { goalType: "minutes" });
+  await page.locator("#goal-amount").fill("999");
+  await page.locator("#goal-amount").blur();
+  await expect(page.locator("#goal-amount")).toHaveValue("180");
+});
+
+test("stats show streak and words this week after a session", async ({ page }) => {
+  await open(page, { goalType: "words", amount: 50, grace: 15 });
+  await expect(page.locator("#stats")).toBeHidden();
+  await start(page);
+  await editor(page).pressSequentially(words(50));
+  await page.locator("#btn-download-md").click();
+  await page.getByRole("button", { name: "Write another" }).click();
+  await expect(page.locator("#stats")).toHaveText("1 day streak · 50 words this week");
+});
+
+test("a lost session is recorded but adds no words", async ({ page }) => {
+  await open(page, { goalType: "words", amount: 500, grace: 3 });
+  await start(page);
+  await editor(page).pressSequentially("gone soon");
+  await page.clock.runFor(3500);
+  await page.getByRole("button", { name: "Change settings" }).click();
+  await expect(page.locator("#stats")).toHaveText("0 day streak · 0 words this week");
+  const history = await page.evaluate(() => JSON.parse(localStorage.getItem("forward.history")!));
+  expect(history).toMatchObject([{ won: false, words: 2, goalType: "words", goalAmount: 500 }]);
+});
+
+test("full screen toggles from the button and ?fullscreen=1 enters on first gesture", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "headless WebKit has no Fullscreen API");
+  await open(page, {}, "?fullscreen=1");
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  await page.locator(".setup").click({ position: { x: 5, y: 5 } });
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await expect(page.locator("#btn-fullscreen")).toHaveText("Exit full screen");
+  await page.locator("#btn-fullscreen").click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+});

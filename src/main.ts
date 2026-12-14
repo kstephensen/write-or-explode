@@ -3,11 +3,14 @@ import { DriveAuth, DriveError, getClientId, loadGis, saveDraftToDrive } from ".
 import { Editor } from "./editor";
 import { copyText, downloadText, draftFileContent, draftFilename, type DownloadFormat } from "./export";
 import { IdleTimer } from "./idleTimer";
+import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./fullscreen";
 import { ProgressView } from "./progress";
+import prompts from "./prompts.json";
 import { Session } from "./session";
+import { currentStreak, loadHistory, recordSession, wordsThisWeek } from "./stats";
 import { clearCompletedDraft, loadCompletedDraft, saveCompletedDraft, type CompletedDraft } from "./storage";
 import { formatDuration, wordCount } from "./text";
-import { LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
+import { goalAmount, LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
 
 export type ScreenName = "setup" | "writing" | "lost" | "complete";
 
@@ -58,7 +61,32 @@ function renderSetup(): void {
   hardcoreInput.checked = settings.hardcore;
   hideTextInput.checked = settings.hideText;
   titleInput.value = settings.title;
+  renderStats();
 }
+
+function renderStats(): void {
+  const el = $("#stats");
+  const history = loadHistory();
+  if (history.length === 0) {
+    el.hidden = true;
+    return;
+  }
+  const streak = currentStreak(history);
+  const week = wordsThisWeek(history);
+  el.replaceChildren();
+  const strong = (t: string) => Object.assign(document.createElement("strong"), { textContent: t });
+  el.append(strong(String(streak)), ` day streak · `, strong(week.toLocaleString()), ` words this week`);
+  el.hidden = false;
+}
+
+let lastPrompt = -1;
+$("#btn-prompt").addEventListener("click", () => {
+  let i = Math.floor(Math.random() * prompts.length);
+  if (prompts.length > 1 && i === lastPrompt) i = (i + 1) % prompts.length;
+  lastPrompt = i;
+  titleInput.value = prompts[i];
+  readSetup();
+});
 
 /** Read the form into settings (clamped) and persist. */
 function readSetup(): Settings {
@@ -179,6 +207,13 @@ document.addEventListener("mousemove", () => {
 function lose(): void {
   if (!session) return;
   const words = session.words();
+  recordSession({
+    date: new Date().toISOString(),
+    goalType: session.settings.goalType,
+    goalAmount: goalAmount(session.settings),
+    words,
+    won: false,
+  });
   session.lose();
   timer?.stop();
   editor.setHardcore(false);
@@ -208,6 +243,13 @@ function win(): void {
   if (!session || session.phase !== "writing") return;
   session.win();
   timer?.stop();
+  recordSession({
+    date: new Date().toISOString(),
+    goalType: session.settings.goalType,
+    goalAmount: goalAmount(session.settings),
+    words: session.words(),
+    won: true,
+  });
   editor.setHardcore(false);
   editor.setDanger(0);
   setTyping(false);
@@ -367,6 +409,31 @@ window.addEventListener("beforeunload", (e) => {
 window.addEventListener("resize", () => {
   if (draft) autosize();
 });
+
+// ---------- Fullscreen ----------
+
+const btnFullscreen = $<HTMLButtonElement>("#btn-fullscreen");
+btnFullscreen.hidden = !fullscreenSupported();
+btnFullscreen.addEventListener("click", () => void toggleFullscreen());
+onFullscreenChange(() => {
+  btnFullscreen.textContent = isFullscreen() ? "Exit full screen" : "Full screen";
+});
+
+// F toggles fullscreen outside the writing screen, when not typing in a field.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "f" && e.key !== "F") return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target as HTMLElement;
+  if (t.closest("input, textarea, [contenteditable]")) return;
+  if (!$("#screen-writing").hidden) return;
+  e.preventDefault();
+  void toggleFullscreen();
+});
+
+if (new URLSearchParams(location.search).get("fullscreen") === "1") {
+  document.documentElement.classList.add("kiosk");
+  fullscreenOnFirstGesture();
+}
 
 // ---------- Boot ----------
 
