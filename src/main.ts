@@ -265,6 +265,7 @@ function win(): void {
     elapsedMs: session.elapsedMs(),
   };
   session = null;
+  editor.reset(); // the draft now lives in the completion view only
   showComplete(d, { exported: false, focusEnd: true });
 }
 

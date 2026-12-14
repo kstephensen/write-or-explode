@@ -37,3 +37,15 @@ test("the timer does not start until the first keystroke", async ({ page }) => {
   await expect(editor(page)).toBeVisible();
   await expect(page.getByText("Gone. Start again.")).toBeHidden();
 });
+
+test("a lost draft can't be brought back with undo", async ({ page }) => {
+  await open(page, { grace: 3, hardcore: false });
+  await start(page);
+  await editor(page).pressSequentially("lost forever");
+  await page.clock.runFor(3500);
+  await page.getByRole("button", { name: "Start again" }).click();
+  const mod = process.platform === "darwin" ? "Meta" : "Control";
+  await editor(page).press(`${mod}+z`);
+  await editor(page).press(`${mod}+z`);
+  await expect(editor(page)).not.toHaveValue(/lost/);
+});
