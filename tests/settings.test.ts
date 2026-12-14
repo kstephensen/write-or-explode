@@ -34,7 +34,7 @@ describe("load/save", () => {
   });
 
   it("survives corrupt JSON", () => {
-    localStorage.setItem("forward.settings", "{bad");
+    localStorage.setItem("woe.settings", "{bad");
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
   });
 });

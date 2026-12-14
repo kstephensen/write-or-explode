@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   title: "",
 };
 
-const KEY = "forward.settings";
+const KEY = "woe.settings";
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
   const n = typeof value === "number" ? value : Number(value);

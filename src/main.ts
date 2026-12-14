@@ -8,7 +8,7 @@ import { ProgressView } from "./progress";
 import prompts from "./prompts.json";
 import { Session } from "./session";
 import { currentStreak, loadHistory, recordSession, wordsThisWeek } from "./stats";
-import { clearCompletedDraft, loadCompletedDraft, saveCompletedDraft, type CompletedDraft } from "./storage";
+import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, saveCompletedDraft, type CompletedDraft } from "./storage";
 import { formatDuration, wordCount } from "./text";
 import { goalAmount, LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
 
@@ -33,6 +33,7 @@ const hideTextInput = $<HTMLInputElement>("#hide-text");
 const titleInput = $<HTMLInputElement>("#title");
 const goalHint = $("#goal-hint");
 
+migrateLegacyKeys();
 let settings: Settings = loadSettings();
 
 function selectedGoalType(): GoalType {
@@ -383,7 +384,7 @@ btnDrive.addEventListener("click", () => {
       link.rel = "noopener";
       link.textContent = "Open in Google Docs";
       const msg = document.createDocumentFragment();
-      msg.append("Saved to Forward Drafts. ", link);
+      msg.append("Saved to Write or Explode Drafts. ", link);
       setMessage(msg, "ok");
     })
     .catch((err: unknown) => {

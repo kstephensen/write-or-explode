@@ -52,11 +52,11 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 ## 6. Save to Google Drive creates an editable Doc
 
 - [ ] The first click on **Save to Google Drive** opens Google's consent popup. It asks only for access to *files created by this app* (`drive.file`), and nothing on page load.
-- [ ] After consent you see "Saved to Forward Drafts. **Open in Google Docs**".
+- [ ] After consent you see "Saved to Write or Explode Drafts. **Open in Google Docs**".
 - [ ] The link opens an editable Google Doc named `YYYY-MM-DD — <title or Draft>` containing the draft.
-- [ ] In Drive, the Doc is inside a **Forward Drafts** folder in My Drive.
+- [ ] In Drive, the Doc is inside a **Write or Explode Drafts** folder in My Drive.
 - [ ] Save a second draft. It goes into the **same** folder, not a new one.
-- [ ] Delete the Forward Drafts folder in Drive, then save again. A new folder is created and the save succeeds.
+- [ ] Delete the Write or Explode Drafts folder in Drive, then save again. A new folder is created and the save succeeds.
 
 ## 7. A failed Drive save keeps the draft
 

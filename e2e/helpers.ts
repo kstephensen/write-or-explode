@@ -24,7 +24,7 @@ export async function open(page: Page, opts: SetupOptions = {}, query = ""): Pro
   await page.addInitScript((s) => {
     if (!sessionStorage.getItem("seeded")) {
       localStorage.clear();
-      localStorage.setItem("forward.settings", JSON.stringify(s));
+      localStorage.setItem("woe.settings", JSON.stringify(s));
       sessionStorage.setItem("seeded", "1");
     }
   }, settings);

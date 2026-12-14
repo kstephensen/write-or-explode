@@ -51,7 +51,7 @@ describe("history storage", () => {
     expect(loadHistory()).toHaveLength(2);
   });
   it("tolerates garbage", () => {
-    localStorage.setItem("forward.history", '{"x":1}');
+    localStorage.setItem("woe.history", '{"x":1}');
     expect(loadHistory()).toEqual([]);
   });
 });

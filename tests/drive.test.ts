@@ -40,10 +40,10 @@ describe("ensureFolder", () => {
     expect(calls).toHaveLength(1);
     const url = new URL(calls[0].url);
     expect(url.pathname).toBe("/drive/v3/files");
-    expect(url.searchParams.get("q")).toContain("name = 'Forward Drafts'");
+    expect(url.searchParams.get("q")).toContain("name = 'Write or Explode Drafts'");
     expect(url.searchParams.get("q")).toContain("mimeType = 'application/vnd.google-apps.folder'");
     expect((calls[0].init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
-    expect(JSON.parse(localStorage.getItem("forward.driveFolderId")!)).toBe("F1");
+    expect(JSON.parse(localStorage.getItem("woe.driveFolderId")!)).toBe("F1");
   });
 
   it("creates the folder when none exists", async () => {
@@ -51,24 +51,24 @@ describe("ensureFolder", () => {
     expect(await ensureFolder("tok", fn)).toBe("NEW");
     expect(calls[1].init.method).toBe("POST");
     expect(JSON.parse(calls[1].init.body as string)).toEqual({
-      name: "Forward Drafts",
+      name: "Write or Explode Drafts",
       mimeType: "application/vnd.google-apps.folder",
     });
   });
 
   it("uses the cached ID when it still exists", async () => {
-    localStorage.setItem("forward.driveFolderId", JSON.stringify("CACHED"));
+    localStorage.setItem("woe.driveFolderId", JSON.stringify("CACHED"));
     const { fn, calls } = mockFetch([{ body: { id: "CACHED", trashed: false } }]);
     expect(await ensureFolder("tok", fn)).toBe("CACHED");
     expect(calls).toHaveLength(1);
   });
 
   it("re-finds the folder when the cached one was deleted or trashed", async () => {
-    localStorage.setItem("forward.driveFolderId", JSON.stringify("GONE"));
+    localStorage.setItem("woe.driveFolderId", JSON.stringify("GONE"));
     const { fn } = mockFetch([{ status: 404, body: { error: { message: "not found" } } }, { body: { files: [{ id: "F2" }] } }]);
     expect(await ensureFolder("tok", fn)).toBe("F2");
 
-    localStorage.setItem("forward.driveFolderId", JSON.stringify("TRASHED"));
+    localStorage.setItem("woe.driveFolderId", JSON.stringify("TRASHED"));
     const m2 = mockFetch([{ body: { id: "TRASHED", trashed: true } }, { body: { files: [] } }, { body: { id: "F3" } }]);
     expect(await ensureFolder("tok", m2.fn)).toBe("F3");
   });

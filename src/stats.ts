@@ -11,7 +11,7 @@ export interface SessionRecord {
   won: boolean;
 }
 
-const KEY = "forward.history";
+const KEY = "woe.history";
 const MAX_RECORDS = 2000;
 
 export function loadHistory(storage?: Storage): SessionRecord[] {

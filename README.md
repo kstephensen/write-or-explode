@@ -1,8 +1,8 @@
-# Forward
+# Write or Explode
 
 **A no-editing drafting app.** Set a goal, then type. Stop for more than a few seconds and the draft is gone. Reach the goal and you export it to edit somewhere else, usually Google Docs.
 
-Forward separates drafting from editing, and it only does the drafting. There's no backspace, no going back and no stopping. All the editing happens afterwards.
+Write or Explode separates drafting from editing, and it only does the drafting. There's no backspace, no going back and no stopping. All the editing happens afterwards.
 
 - Static web app: Vite + vanilla TypeScript, no framework, no backend, no accounts
 - Builds to a **single self-contained `index.html`** that also runs from `file://`
@@ -18,7 +18,7 @@ Forward separates drafting from editing, and it only does the drafting. There's 
 5. **Win:** at the goal the timer stops, editing unlocks and you can export:
    - **Copy to clipboard**: the exact draft as plain text
    - **Download**: `YYYY-MM-DD-<title-slug or "draft">.md` (title as an H1), or `.txt`
-   - **Save to Google Drive**: a new, editable Google Doc in a `Forward Drafts` folder, with an *Open in Google Docs* link
+   - **Save to Google Drive**: a new, editable Google Doc in a `Write or Explode Drafts` folder, with an *Open in Google Docs* link
    - **Write another**: back to setup. It asks first if the draft hasn't been exported.
 
 **Hardcore mode** (on by default) blocks everything that deletes text or moves back through it until the goal is reached:
@@ -87,10 +87,10 @@ Saving to Drive needs your own OAuth Client ID. Without one, the app works norma
 
 **What happens on save:**
 1. The first click on *Save to Google Drive* opens Google's consent popup. Nothing is requested on page load.
-2. Forward finds or creates a `Forward Drafts` folder in My Drive and remembers its ID.
+2. Write or Explode finds or creates a `Write or Explode Drafts` folder in My Drive and remembers its ID.
 3. It uploads the draft as `text/plain` with the Google Docs mimeType, so Drive converts it into an editable Doc named `YYYY-MM-DD — <title or "Draft">`.
 
-Because the only scope is `drive.file`, Forward can't see any of your other files.
+Because the only scope is `drive.file`, the app can't see any of your other files.
 
 If sign-in or the upload fails, you get a clear message and the draft stays on screen and in storage. Copy and Download keep working.
 

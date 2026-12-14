@@ -10,10 +10,10 @@ import { readJSON, remove, writeJSON } from "./storage";
 import { isoDate } from "./text";
 
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-export const FOLDER_NAME = "Forward Drafts";
+export const FOLDER_NAME = "Write or Explode Drafts";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
 const DOC_MIME = "application/vnd.google-apps.document";
-const FOLDER_KEY = "forward.driveFolderId";
+const FOLDER_KEY = "woe.driveFolderId";
 const GIS_SRC = "https://accounts.google.com/gsi/client";
 const API = "https://www.googleapis.com/drive/v3";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
@@ -71,7 +71,7 @@ export function describeStatus(status: number, detail = ""): string {
 }
 
 /**
- * Find or create the "Forward Drafts" folder and cache its ID. With
+ * Find or create the "Write or Explode Drafts" folder and cache its ID. With
  * drive.file, the search only sees folders this app created, which is
  * exactly what we want.
  */
@@ -136,7 +136,7 @@ export async function createDoc(
   opts: { name: string; text: string; folderId: string },
   fetchFn: FetchFn = fetch,
 ): Promise<CreatedDoc> {
-  const boundary = `forward-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+  const boundary = `woe-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
   const metadata = { name: opts.name, mimeType: DOC_MIME, parents: [opts.folderId] };
   return api<CreatedDoc>(fetchFn, token, `${UPLOAD}?uploadType=multipart&fields=id,webViewLink`, {
     method: "POST",

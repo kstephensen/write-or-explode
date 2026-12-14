@@ -51,7 +51,7 @@ test("a lost session is recorded but adds no words", async ({ page }) => {
   await page.clock.runFor(3500);
   await page.getByRole("button", { name: "Change settings" }).click();
   await expect(page.locator("#stats")).toHaveText("0 day streak · 0 words this week");
-  const history = await page.evaluate(() => JSON.parse(localStorage.getItem("forward.history")!));
+  const history = await page.evaluate(() => JSON.parse(localStorage.getItem("woe.history")!));
   expect(history).toMatchObject([{ won: false, words: 2, goalType: "words", goalAmount: 500 }]);
 });
 

@@ -26,6 +26,22 @@ export function remove(key: string, storage: Storage = localStorage): void {
   }
 }
 
+/**
+ * One-time move of data saved under the app's old name ("Forward") to the
+ * current keys, so existing settings, drafts and history carry over.
+ */
+export function migrateLegacyKeys(storage: Storage = localStorage): void {
+  try {
+    for (const name of ["settings", "completedDraft", "driveFolderId", "history"]) {
+      const old = storage.getItem(`forward.${name}`);
+      if (old !== null && storage.getItem(`woe.${name}`) === null) storage.setItem(`woe.${name}`, old);
+      storage.removeItem(`forward.${name}`);
+    }
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 // ---------- Completed draft (the safety net) ----------
 
 export interface CompletedDraft {
@@ -36,7 +52,7 @@ export interface CompletedDraft {
   elapsedMs: number;
 }
 
-const DRAFT_KEY = "forward.completedDraft";
+const DRAFT_KEY = "woe.completedDraft";
 
 /**
  * Only completed drafts are ever stored. A draft in progress lives in memory

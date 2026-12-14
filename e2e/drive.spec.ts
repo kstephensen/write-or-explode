@@ -60,7 +60,7 @@ async function win(page: Page) {
   await expect(page.getByRole("heading", { name: "Done." })).toBeVisible();
 }
 
-test("save creates a Google Doc in Forward Drafts with only drive.file", async ({ page }) => {
+test("save creates a Google Doc in Write or Explode Drafts with only drive.file", async ({ page }) => {
   const requests = await mockGoogle(page);
   await win(page);
   await page.getByRole("button", { name: "Save to Google Drive" }).click();
@@ -77,7 +77,7 @@ test("save creates a Google Doc in Forward Drafts with only drive.file", async (
     "POST /upload/drive/v3/files",
   ]);
   expect(api.every((r) => r.auth === "Bearer fake-token")).toBe(true);
-  expect(new URL(api[0].url).searchParams.get("q")).toContain("name = 'Forward Drafts'");
+  expect(new URL(api[0].url).searchParams.get("q")).toContain("name = 'Write or Explode Drafts'");
   const upload = api[2];
   expect(upload.url).toContain("uploadType=multipart");
   expect(upload.url).toContain("fields=id,webViewLink");
@@ -87,9 +87,9 @@ test("save creates a Google Doc in Forward Drafts with only drive.file", async (
   expect(upload.body).toContain("Content-Type: text/plain; charset=UTF-8\r\n\r\n" + DRAFT);
 
   // Saved = exported: no stored draft, no leave prompt.
-  expect(await page.evaluate(() => localStorage.getItem("forward.completedDraft"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("woe.completedDraft"))).toBeNull();
   // Folder ID is cached; the second save reuses it.
-  expect(await page.evaluate(() => localStorage.getItem("forward.driveFolderId"))).toBe('"FOLDER1"');
+  expect(await page.evaluate(() => localStorage.getItem("woe.driveFolderId"))).toBe('"FOLDER1"');
 });
 
 test("upload failure keeps the draft and Copy/Download still work", async ({ page }) => {
@@ -99,7 +99,7 @@ test("upload failure keeps the draft and Copy/Download still work", async ({ pag
   await expect(page.locator("#export-msg")).toHaveClass(/error/);
   await expect(page.locator("#export-msg")).toContainText("Your draft is still here");
   await expect(page.locator("#final")).toHaveValue(DRAFT);
-  expect(await page.evaluate(() => localStorage.getItem("forward.completedDraft"))).toContain("w49");
+  expect(await page.evaluate(() => localStorage.getItem("woe.completedDraft"))).toContain("w49");
   await expect(page.getByRole("button", { name: "Save to Google Drive" })).toBeEnabled();
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download .md" }).click()]);
   expect(dl.suggestedFilename()).toMatch(/drive-test\.md$/);
