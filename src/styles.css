@@ -275,3 +275,117 @@ input[type="range"] {
   padding: 0.8rem 2.4rem;
   font-size: 17px;
 }
+
+/* ---------- Writing ---------- */
+
+.screen-writing {
+  --danger: 0;
+  padding-top: max(10vh, 40px);
+  padding-bottom: 0;
+}
+
+.writing {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - max(10vh, 40px));
+}
+
+.session-title {
+  margin: 0 0 1.2rem;
+  color: var(--fg-faint);
+  font-style: italic;
+  transition: opacity 0.6s ease;
+}
+
+.editor {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 0 0 40vh;
+  font-family: var(--serif);
+  font-size: var(--text-size);
+  line-height: 1.7;
+  caret-color: var(--accent);
+  overflow-y: auto;
+  scrollbar-width: none;
+  overflow-wrap: break-word;
+  /* Fade toward red as --danger rises from 0 to 1. */
+  color: color-mix(in srgb, rgb(var(--danger-rgb)) calc(var(--danger) * 100%), var(--fg));
+  opacity: calc(1 - var(--danger) * 0.7);
+}
+
+.editor::-webkit-scrollbar {
+  display: none;
+}
+
+.editor::placeholder {
+  color: var(--fg-faint);
+  font-style: italic;
+  opacity: 1;
+}
+
+.screen-writing.warning .editor {
+  transition:
+    color 0.1s linear,
+    opacity 0.1s linear;
+}
+
+.screen-writing.warning::after {
+  /* A soft red vignette that deepens with danger. */
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 18vmin rgb(var(--danger-rgb) / calc(var(--danger) * 0.35));
+}
+
+/* While actively typing: no cursor, no chrome. */
+body.typing,
+body.typing * {
+  cursor: none !important;
+}
+
+body.typing .session-title {
+  opacity: 0;
+}
+
+/* ---------- Lost ---------- */
+
+.screen-lost {
+  align-items: center;
+}
+
+.lost {
+  text-align: center;
+  animation: fade-in 0.6s ease both;
+}
+
+.gone {
+  font-size: 2.4rem;
+  margin: 0;
+  color: rgb(var(--danger-rgb));
+}
+
+.lost-detail {
+  color: var(--fg-dim);
+  font-style: italic;
+  margin: 0.4rem 0 2rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

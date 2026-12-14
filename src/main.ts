@@ -1,7 +1,10 @@
 import "./styles.css";
-import { goalAmount, LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
+import { Editor } from "./editor";
+import { IdleTimer } from "./idleTimer";
+import { Session } from "./session";
+import { LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
 
-export type ScreenName = "setup";
+export type ScreenName = "setup" | "writing" | "lost";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -88,8 +91,79 @@ graceInput.addEventListener("input", () => {
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
-  const s = readSetup();
-  console.info("start", goalAmount(s), s);
+  startSession(readSetup());
+});
+
+// ---------- Writing ----------
+
+const editor = new Editor($<HTMLTextAreaElement>("#editor"), $("#screen-writing"));
+const sessionTitle = $("#session-title");
+let session: Session | null = null;
+let timer: IdleTimer | null = null;
+let typingTimeout: ReturnType<typeof setTimeout> | undefined;
+
+function startSession(s: Settings): void {
+  timer?.stop();
+  session = new Session(s);
+  timer = new IdleTimer({
+    graceMs: s.graceSeconds * 1000,
+    onTick: (_idle, danger) => {
+      editor.setDanger(danger);
+      tick();
+    },
+    onTimeout: lose,
+  });
+  editor.reset();
+  sessionTitle.textContent = s.title;
+  sessionTitle.hidden = !s.title;
+  show("writing");
+  editor.focus();
+}
+
+/** Per-tick refresh while writing (progress, goal check). */
+function tick(): void {
+  // Filled in by progress and completion milestones.
+}
+
+function setTyping(on: boolean): void {
+  document.body.classList.toggle("typing", on);
+}
+
+editor.el.addEventListener("input", () => {
+  if (!session?.active || !timer) return;
+  if (session.phase === "ready") timer.start();
+  session.input(editor.value);
+  timer.poke();
+  editor.setDanger(0);
+  editor.scrollToEnd();
+  setTyping(true);
+  tick();
+});
+
+// Moving the mouse briefly reveals the cursor again.
+document.addEventListener("mousemove", () => {
+  if (!document.body.classList.contains("typing")) return;
+  setTyping(false);
+  clearTimeout(typingTimeout);
+  typingTimeout = setTimeout(() => session?.phase === "writing" && setTyping(true), 1500);
+});
+
+function lose(): void {
+  if (!session) return;
+  const words = session.words();
+  session.lose();
+  timer?.stop();
+  editor.reset();
+  setTyping(false);
+  $("#lost-detail").textContent = words > 0 ? `${words.toLocaleString()} ${words === 1 ? "word" : "words"}, deleted.` : "";
+  show("lost");
+  $("#btn-restart").focus();
+}
+
+$("#btn-restart").addEventListener("click", () => startSession(settings));
+$("#btn-lost-settings").addEventListener("click", () => {
+  renderSetup();
+  show("setup");
 });
 
 renderSetup();

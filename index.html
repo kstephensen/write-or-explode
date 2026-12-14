@@ -59,6 +59,35 @@
       </div>
     </section>
 
+    <!-- Writing -->
+    <section id="screen-writing" class="screen screen-writing" data-screen="writing" hidden>
+      <div class="column writing">
+        <p id="session-title" class="session-title" hidden></p>
+        <textarea
+          id="editor"
+          class="editor"
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="sentences"
+          aria-label="Draft"
+          placeholder="Start typing. The clock starts with your first keystroke."
+        ></textarea>
+      </div>
+    </section>
+
+    <!-- Lost -->
+    <section id="screen-lost" class="screen screen-lost" data-screen="lost" hidden>
+      <div class="column lost">
+        <p class="gone">Gone. Start again.</p>
+        <p id="lost-detail" class="lost-detail"></p>
+        <div class="actions">
+          <button id="btn-restart" type="button" class="btn btn-primary">Start again</button>
+          <button id="btn-lost-settings" type="button" class="btn btn-quiet">Change settings</button>
+        </div>
+      </div>
+    </section>
+
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
