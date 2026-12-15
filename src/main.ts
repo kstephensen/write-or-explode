@@ -1,6 +1,7 @@
 import "./styles.css";
 import { $, show } from "./app/dom";
 import { createSetupScreen } from "./setup/screen";
+import { createWritingScreen } from "./writing/screen";
 import { authReturned, currentUser, initAccount, onAccountChange, recheckAccount, setDriveConnected, signInUrl } from "./account/account";
 import { CommandBar, isMod, keyLabel, type Command, type TypoCounts } from "./done/commandBar";
 import {
@@ -19,143 +20,31 @@ import {
   saveToDrive,
 } from "./drive/api";
 import { describeGoogleError, DriveAuth, GoogleError, loadGis, pickerKey, pickFolder } from "./drive/auth";
-import { Editor } from "./writing/editor";
-import { explode } from "./writing/explosion";
 import { installIcons } from "./lib/icons";
-import { caretOffset, caretRect, caretToEnd, initEditing, rangeFor, setCaret, plainTextBehaviour, readText, renderText, typewriter } from "./lib/richtext";
+import { caretOffset, caretToEnd, initEditing, rangeFor, setCaret, plainTextBehaviour, readText, renderText, typewriter } from "./lib/richtext";
 import { copyText, downloadText, draftDocName, draftFileContent, draftFilename, mimeFor, type DownloadFormat } from "./done/export";
-import { IdleTimer } from "./writing/idleTimer";
 import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./lib/fullscreen";
-import { ProgressView } from "./writing/progress";
 import { applyWithMarks, decide, describeTally, startReview } from "./review/model";
 import { ReviewView } from "./review/view";
-import { Session } from "./writing/session";
 import type { Checker, Typo } from "./spell/checker";
 import { matchCase } from "./spell/rank";
-import { initSync, recordRun } from "./account/sync";
+import { initSync } from "./account/sync";
 import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, readJSON, saveCompletedDraft, writeJSON, type CompletedDraft } from "./lib/storage";
 import { formatDuration } from "./lib/text";
-import { goalAmount, type Settings } from "./setup/settings";
 
 // ---------- Setup screen ----------
 
 migrateLegacyKeys();
-const setup = createSetupScreen({ onStart: (s) => startSession(s) });
+const setup = createSetupScreen({ onStart: (s) => writing.start(s) });
 
 // ---------- Writing ----------
 
 initEditing();
-const editor = new Editor($("#editor"), $("#screen-writing"), $("#tail"));
-const progress = new ProgressView($(".progress"), $("#progress-fill"), $("#status"));
-const sessionTitle = $("#session-title");
-let session: Session | null = null;
-let timer: IdleTimer | null = null;
-let typingTimeout: ReturnType<typeof setTimeout> | undefined;
-
-function startSession(s: Settings): void {
-  timer?.stop();
-  session = new Session(s);
-  timer = new IdleTimer({
-    graceMs: s.graceSeconds * 1000,
-    onTick: (_idle, danger) => {
-      editor.setDanger(danger);
-      tick();
-    },
-    onTimeout: lose,
-  });
-  editor.reset();
-  editor.el.style.visibility = "";
-  editor.setHardcore(s.hardcore);
-  editor.setHideText(s.hideText);
-  progress.render(session);
-  sessionTitle.textContent = s.title;
-  sessionTitle.hidden = !s.title;
-  show("writing");
-  editor.focus();
-}
-
-/** Per-tick refresh while writing (progress, goal check). */
-function tick(): void {
-  if (!session) return;
-  progress.render(session);
-  if (session.goalMet()) win();
-}
-
-function setTyping(on: boolean): void {
-  document.body.classList.toggle("typing", on);
-}
-
-editor.el.addEventListener("input", () => {
-  if (!session?.active || !timer) return;
-  if (!editor.guard.enforce()) return; // hardcore: a backwards edit was reverted
-  if (session.phase === "ready") timer.start();
-  const value = editor.value;
-  session.input(value);
-  timer.poke();
-  editor.setDanger(0);
-  editor.afterInput(value);
-  setTyping(true);
-  tick();
+const writing = createWritingScreen({
+  settings: () => setup.settings(),
+  onWin: (d) => showComplete(d, { exported: false, focusEnd: true }),
+  onChangeSettings: () => setup.openSettings(),
 });
-
-// Keep focus in the editor: clicks elsewhere on the writing screen, or
-// keystrokes while focus has wandered, go back to the draft.
-$("#screen-writing").addEventListener("mousedown", (e) => {
-  if (!editor.el.contains(e.target as Node) && session?.active) {
-    e.preventDefault();
-    editor.focus();
-  }
-});
-document.addEventListener("keydown", (e) => {
-  if (session?.active && document.activeElement !== editor.el && !$("#screen-writing").hidden) {
-    editor.focus();
-    if (editor.guard.active && e.key.length !== 1 && e.key !== "Enter") e.preventDefault();
-  }
-});
-
-// Moving the mouse briefly reveals the cursor again. Safari fires synthetic
-// mousemoves when layout shifts under a still pointer, so require real movement.
-let lastPointer = { x: -1, y: -1 };
-document.addEventListener("mousemove", (e) => {
-  const moved = Math.abs(e.clientX - lastPointer.x) + Math.abs(e.clientY - lastPointer.y);
-  lastPointer = { x: e.clientX, y: e.clientY };
-  if (moved < 4 || !document.body.classList.contains("typing")) return;
-  setTyping(false);
-  clearTimeout(typingTimeout);
-  typingTimeout = setTimeout(() => session?.phase === "writing" && setTyping(true), 1500);
-});
-
-function lose(): void {
-  if (!session || session.phase !== "writing") return;
-  const words = session.words();
-  // Blow up from where the writing stopped.
-  const r = caretRect(editor.el) ?? editor.el.getBoundingClientRect();
-  const origin = { x: r.left + (r.width || 0) / 2, y: r.top + r.height / 2 };
-  recordRun({
-    date: new Date().toISOString(),
-    goalType: session.settings.goalType,
-    goalAmount: goalAmount(session.settings),
-    words,
-    won: false,
-  });
-  session.lose();
-  timer?.stop();
-  editor.setHardcore(false);
-  editor.el.blur();
-  setTyping(false);
-  $("#lost-detail").textContent = words > 0 ? `${words.toLocaleString()} ${words === 1 ? "word" : "words"}, deleted.` : "";
-  void explode(origin.x, origin.y, () => {
-    editor.reset();
-    editor.el.style.visibility = "hidden"; // no placeholder showing through the smoke
-  }).then(() => {
-    if (session?.phase !== "lost") return; // already restarted
-    show("lost");
-    $("#btn-restart").focus();
-  });
-}
-
-$("#btn-restart").addEventListener("click", () => startSession(setup.settings()));
-$("#btn-lost-settings").addEventListener("click", () => setup.openSettings());
 
 // ---------- Complete ----------
 
@@ -174,33 +63,6 @@ finalEl.addEventListener("beforeinput", () => finalScroll.before());
 let draft: CompletedDraft | null = null;
 /** True once the current text has been exported (copy, download or Drive). */
 let exported = false;
-
-function win(): void {
-  if (!session || session.phase !== "writing") return;
-  session.win();
-  timer?.stop();
-  recordRun({
-    date: new Date().toISOString(),
-    goalType: session.settings.goalType,
-    goalAmount: goalAmount(session.settings),
-    words: session.words(),
-    won: true,
-  });
-  editor.setHardcore(false);
-  editor.setDanger(0);
-  setTyping(false);
-  progress.render(session);
-  const d: CompletedDraft = {
-    text: session.text,
-    title: session.settings.title,
-    completedAt: new Date().toISOString(),
-    elapsedMs: session.elapsedMs(),
-    words: session.words(),
-  };
-  session = null;
-  editor.reset(); // the draft now lives in the completion view only
-  showComplete(d, { exported: false, focusEnd: true });
-}
 
 function showComplete(d: CompletedDraft, opts: { exported: boolean; focusEnd?: boolean }): void {
   draft = d;
