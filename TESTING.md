@@ -54,11 +54,11 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 
 ## 3b. Fix typos
 
-- [ ] Finish a draft with a few typos, such as *teh*, *Teh*, *brwon*, *andthe*, *wierd* and a name. Shortly after Done appears, the bar shows **Auto-fix N** (highlighted) and **Review M**.
+- [ ] Finish a draft with a few typos, such as *teh*, *Teh*, *brwon*, *andthe*, *wierd* and a name. Shortly after Done appears, the bar shows **Auto-fix N** and **Review M**.
 - [ ] Hover over **Auto-fix**. A list shows each change (*teh → the ×2*…), and it scrolls if long. Untick one; the count drops.
 - [ ] Press ⌥⇧S (Alt+Shift+S). Only the ticked typos change and glow briefly; *wierd* and the name are untouched. The bar says "Fixed N typos ✓ ⌘Z Undo · M to look at".
 - [ ] ⌘Z (Ctrl+Z) puts everything back. Typing anything instead makes the undo offer go away.
-- [ ] Hovering over each bar item brightens it, including the highlighted one.
+- [ ] No bar item is highlighted; hovering over each one brightens it.
 - [ ] Press ⌥S (Alt+S). The review opens on the first typo, shown in its sentence, and "1 of N" is shown.
 - [ ] The likely fix is option 1 (*the*, *brown*, *and the*). **Enter** accepts it and the next typo slides in.
 - [ ] **←** goes back and undoes. **2**/**3** pick other suggestions. **E** lets you type a fix and **Enter** saves it.
@@ -72,7 +72,7 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 
 ## 4. Copy puts the exact draft on the clipboard
 
-- [ ] With nothing selected, press ⌘C (Ctrl+C), or click **Copy all**. It shows "Copied ✓", and **New draft** becomes the highlighted step.
+- [ ] With nothing selected, press ⌘C (Ctrl+C), or click **Copy all**. It shows "Copied ✓".
 - [ ] Select a sentence and press ⌘C. Only that sentence is copied, as usual.
 - [ ] Paste into a plain text editor. The text is identical to the draft, including any edits made on the Done screen, and has no title line.
 

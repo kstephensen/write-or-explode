@@ -16,7 +16,6 @@ export type Command =
   | "discard"
   | "stay";
 
-export type Stage = "fix" | "export" | "new";
 
 /** One change auto-fix would make, shown in the hover preview. */
 export interface AutoFixItem {
@@ -197,16 +196,6 @@ export class CommandBar {
     const btn = $("#fmt-other");
     btn.textContent = `.${other}`;
     btn.title = `Download as .${other} instead`;
-  }
-
-  /** Highlight the step you're on: fix typos (auto-fix first), then export, then start again. */
-  setStage(stage: Stage, typos: TypoCounts): void {
-    this.root.dataset.stage = stage;
-    const lead =
-      stage === "fix" ? [typos.auto > 0 ? "autofix" : "review"] : stage === "export" ? ["copy", "download"] : ["new"];
-    this.root.querySelectorAll<HTMLElement>("#bar-actions [data-cmd]").forEach((b) => {
-      b.classList.toggle("lead", lead.includes(b.dataset.cmd!));
-    });
   }
 
   /**

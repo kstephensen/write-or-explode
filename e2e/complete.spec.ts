@@ -109,6 +109,8 @@ test("leaving the page with an unexported draft asks the browser to confirm", as
     dialogs.push(d.type());
     await d.dismiss();
   });
+  // WebKit only shows the prompt after a clear user gesture on the page.
+  await page.locator("#final").click();
   await page.close({ runBeforeUnload: true });
   await expect.poll(() => dialogs).toEqual(["beforeunload"]);
 });

@@ -952,12 +952,6 @@ body.reviewing {
   color: var(--fg-faint);
 }
 
-/* The step you're on (set by the script): fix typos, then export, then start again. */
-.cmd.lead {
-  color: var(--accent);
-}
-
-/* Hover always wins, highlighted or not. */
 .command-bar .cmd:hover,
 .command-bar .cmd:focus-visible {
   color: var(--fg);

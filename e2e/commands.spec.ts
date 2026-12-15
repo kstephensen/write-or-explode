@@ -21,18 +21,17 @@ async function openWithDraft(page: Page, text: string): Promise<void> {
 const CLEAN = "The fog came off the water like smoke.\nWe walked to the harbor.";
 const TYPOS = "Teh fog came off teh water. Kasen saw a wierd brwon boat.";
 const msg = (page: Page) => page.locator("#export-msg");
-const lead = (page: Page) => page.locator("#bar-actions .cmd.lead");
 
-test("the caret starts in the draft, and the bar shows the next step", async ({ page }) => {
+test("the caret starts in the draft, and no bar item is highlighted", async ({ page }) => {
   await openWithDraft(page, CLEAN);
   await expect(page.locator("#final")).toBeFocused();
   await expect(page.locator("#typos-note")).toHaveText("No typos");
-  await expect(lead(page)).toHaveText([/Copy all/, /Download/]); // export is next
+  const colors = () =>
+    page.locator("#bar-actions .cmd:not(.cmd-small):visible").evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).color))]);
+  expect(await colors()).toHaveLength(1);
   await cmd(page, "copy").click();
-  await expect(lead(page)).toHaveText([/New draft/]); // then a new draft
-  await page.locator("#final").press("End");
-  await page.keyboard.type(" More.");
-  await expect(lead(page)).toHaveText([/Copy all/, /Download/]); // edited: unexported again
+  await page.mouse.move(0, 0);
+  await expect.poll(colors).toHaveLength(1); // once the hover color has faded back
 });
 
 test("Cmd/Ctrl+S downloads in the chosen format, and the format is remembered", async ({ page }) => {
@@ -113,14 +112,12 @@ test("auto-fix changes only clear typos, and Cmd/Ctrl+Z undoes it", async ({ pag
   await openWithDraft(page, TYPOS);
   await expect(page.locator("#n-auto")).toHaveText("2"); // teh (×2) and brwon
   await expect(page.locator("#n-review")).toHaveText("4"); // plus Kasen and wierd
-  await expect(lead(page)).toHaveText([/Auto-fix/]);
 
   await page.keyboard.press("Alt+Shift+KeyS");
   await expectText(page.locator("#final"), "The fog came off the water. Kasen saw a wierd brown boat.");
   await expect(msg(page)).toContainText("Fixed 2 typos ✓");
   await expect(msg(page)).toContainText("2 to look at");
   await expect(page.locator("#n-review")).toHaveText("2");
-  await expect(lead(page)).toHaveText([/Review/]);
 
   await page.keyboard.press("ControlOrMeta+z");
   await expectText(page.locator("#final"), TYPOS);

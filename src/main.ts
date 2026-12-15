@@ -391,10 +391,8 @@ function loadSpell(): Promise<Checker> {
   return checkerLoading;
 }
 
-/** Highlight the step you're on: fix typos, then export, then start a new draft. */
 function refreshBar(): void {
   bar.setTypos(typos);
-  bar.setStage(exported ? "new" : !typos.loading && typos.total > 0 ? "fix" : "export", typos);
 }
 
 /** Fixes auto-fix will actually apply: the candidates still ticked. */
