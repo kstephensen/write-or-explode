@@ -76,3 +76,21 @@ export function loadCompletedDraft(storage?: Storage): CompletedDraft | null {
 export function clearCompletedDraft(storage?: Storage): void {
   remove(DRAFT_KEY, storage);
 }
+
+// ---------- Personal dictionary ----------
+
+const DICTIONARY_KEY = "woe.dictionary";
+
+export function loadPersonalWords(storage?: Storage): string[] {
+  const words = readJSON<unknown>(DICTIONARY_KEY, [], storage);
+  return Array.isArray(words) ? words.filter((w): w is string => typeof w === "string") : [];
+}
+
+export function addPersonalWord(word: string, storage?: Storage): void {
+  const words = loadPersonalWords(storage);
+  if (!words.includes(word)) writeJSON(DICTIONARY_KEY, [...words, word], storage);
+}
+
+export function removePersonalWord(word: string, storage?: Storage): void {
+  writeJSON(DICTIONARY_KEY, loadPersonalWords(storage).filter((w) => w !== word), storage);
+}
