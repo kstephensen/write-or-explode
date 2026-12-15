@@ -62,7 +62,7 @@ After the last word it goes straight back to the draft and shows what changed.
 
 A misspelling that appears several times is one step, and the fix changes every occurrence with matching capitals (*Teh* → *The*). It runs offline with no AI. It uses [nspell](https://github.com/wooorm/nspell) with the Hunspell en-US dictionary, plus one-edit candidates and a ranking that favours typing slips: swapped letters, a doubled or dropped letter, a neighbouring key, and two words run together (*andthe* → *and the*), and a space typed in the wrong place (*kindo f* → *kind of*, *th e* → *the*). It can't catch typos that are real words, such as *form* for *from*.
 
-**Stats:** session history stays in `localStorage`. The start page shows your daily streak and the words kept this week.
+**Stats:** session history stays in `localStorage`. The start page shows your daily streak and the words kept this week. A run counts on the day it was written, in the writer's own timezone.
 
 ## Google Drive
 
@@ -76,10 +76,11 @@ A misspelling that appears several times is one step, and the fix changes every 
 
 ## Accounts
 
-Accounts are optional. **Sign in** in the bar at the bottom of the start page opens Google's account picker. For now an account just knows who you are. Syncing your streak and stats across devices comes next. Everything works the same without an account, and drafts never leave your device.
+Accounts are optional. **Sign in** in the bar at the bottom of the start page opens Google's account picker, and your streak and stats follow you across devices. The first time you sign in on a device, the stats already on it (from while you were signed out) are added to your account. Everything works the same without an account, and drafts never leave your device.
 
 - **How it works:** Google's popup returns a one-time code, and the Worker exchanges it with Google for your verified identity (the `openid email profile` permission only). Google's library loads only when you reach for Sign in, so signed-out visitors load nothing from Google.
-- **What's stored:** your Google account id, email, name and profile picture, plus a sign-in session (only a hash of its token). Nothing you write is stored.
+- **What's stored:** your Google account id, email, name and profile picture, a sign-in session (only a hash of its token), and one row per finished or exploded run: when it ended, its local date, the goal, the word count, and whether you made it. Nothing you write is stored, not even titles.
+- **Syncing:** happens in the background when you load the page, sign in, finish a run, or come back online. If it can't reach the server, it tries again next time. The account menu says whether your stats are synced. Runs recorded while someone else was signed in on the same browser stay theirs.
 - **Sign out** ends the session on this device. **Delete account…** removes your account and everything stored with it. Your drafts and stats on this device stay.
 - Sign-in only shows on writeorexplode.com and on `localhost`. It's hidden when the page is opened from disk, when you're offline, and anywhere the API isn't running (such as `npm run dev` on its own, `npm run preview` and the Pi).
 
@@ -188,8 +189,11 @@ src/storage.ts        localStorage helpers, completed-draft safety net, personal
 src/stats.ts          history, streak, weekly words
 src/settings.ts       defaults, limits, persistence
 src/account.ts        optional sign-in: the account spot on the start page
+src/sync.ts           stats sync: pulls the account's runs, merges by id, uploads this device's
+src/ids.ts            run ids (random, or stable ones for records saved before ids existed)
 shared/google.ts      Google client ID and sign-in origins (used by the app and the Worker)
-worker/               the Worker: /api routes, Google ID token checks, sessions, accounts; tests in worker/test
+shared/runs.ts        the synced run format, its limits and validation (used by the app and the Worker)
+worker/               the Worker: /api routes, Google ID token checks, sessions, accounts, runs; tests in worker/test
 migrations/           D1 database schema (SQL migrations)
 src/prompts.json      essay prompts
 tests/                unit tests (Vitest)

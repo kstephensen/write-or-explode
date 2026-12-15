@@ -150,6 +150,20 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 - [ ] After deploy, sign in with a Google account that isn't a listed test user of the OAuth app. It works (basic profile sign-in isn't limited to test users).
 - [ ] A branch preview URL shows no account spot.
 
+## 10. Stats sync
+
+**Setup:** `npm run dev:api` (it applies the database migrations locally), then http://localhost:8787 in two browsers or profiles (for example Chrome and Safari). A 50-word goal keeps runs quick. Check the database with `npx wrangler d1 execute write-or-explode --local --command "<sql>"`.
+
+- [ ] Sign in to the same Google account in both. In browser 1, finish a run. Reload browser 2: the streak and words this week include it.
+- [ ] Explode a run in browser 1. `select count(*) from runs` goes up by one, and browser 2's streak is unchanged (lost runs don't count toward it).
+- [ ] Sign out in browser 1, finish a run, then sign in again. The run is on the server and shows up in browser 2 after a reload.
+- [ ] The account menu says *Stats synced*. DevTools → Network → Offline, finish a run: the Done screen behaves as usual, and the menu says *1 run waiting to sync*. Go back online: it uploads and says *Stats synced* again.
+- [ ] Sign out, then sign in with a second Google account in the same browser. The start page doesn't show the first account's runs, and `select user_id, count(*) from runs group by user_id` shows none of them under the second account.
+- [ ] Records saved before ids: DevTools → Application → Local Storage, set `woe.history` to `[{"date":"2026-12-01T10:00:00.000Z","goalType":"words","goalAmount":100,"words":120,"won":true}]` (change the date to one from this week) and reload. The stats count it, and the record now has an `id` and a `localDate`. Signed in, it's uploaded once. Reloading doesn't upload it again.
+- [ ] Delete account: the start page stats don't change. `select count(*) from runs` is 0.
+- [ ] `npm run dev` on its own and `dist/index.html` opened from disk: no requests to `/api/runs`, and the stats work as before.
+- [ ] After deploy, on writeorexplode.com: sign in on a phone and a laptop, finish a run on one, reload the other.
+
 ## Extras
 
 - [ ] **Random prompt** fills the title with a prompt, and repeated clicks give different prompts.
