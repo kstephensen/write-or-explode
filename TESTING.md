@@ -59,6 +59,7 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 
 - [ ] Finish a draft with a few typos, such as *teh*, *Teh*, *brwon*, *andthe*, *wierd* and a name. Shortly after Done appears, the bar shows **Auto-fix N** and **Review M**.
 - [ ] Hover over **Auto-fix**. A list shows each change (*teh → the ×2*…), and it scrolls if long. Untick one; the count drops.
+- [ ] Point at a row (or Tab to its checkbox). Every place that typo appears is marked in red in the draft; in a long draft, the page scrolls to it if none is on screen. Moving away clears the mark.
 - [ ] Press ⌥⇧S (Alt+Shift+S). Only the ticked typos change and glow briefly; *wierd* and the name are untouched. The bar says "Fixed N typos ✓ ⌘Z Undo · M to look at".
 - [ ] ⌘Z (Ctrl+Z) puts everything back. Typing anything instead makes the undo offer go away.
 - [ ] No bar item is highlighted; hovering over each one brightens it.

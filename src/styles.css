@@ -1410,6 +1410,12 @@ body.reviewing {
   font-size: 14px;
 }
 
+/* The typo whose row you're pointing at in the auto-fix preview. */
+::highlight(fixpeek) {
+  background-color: rgb(var(--danger-rgb) / 0.32);
+  color: var(--fg);
+}
+
 ::highlight(autofix) {
   background-color: color-mix(in srgb, var(--ok) 28%, transparent);
   color: var(--fg);

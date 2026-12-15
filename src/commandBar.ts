@@ -77,7 +77,12 @@ export class CommandBar {
   private hovering = false;
   private showPreview: () => void = () => {};
 
-  constructor(run: (cmd: Command) => void, onToggleFix: (key: string, included: boolean) => void) {
+  constructor(
+    run: (cmd: Command) => void,
+    onToggleFix: (key: string, included: boolean) => void,
+    /** A row in the auto-fix preview is pointed at or focused (a typo key), or nothing is (null). */
+    onPeek: (key: string | null) => void = () => {},
+  ) {
     document.querySelectorAll<HTMLElement>("#command-bar kbd[data-keys], #new-confirm kbd[data-keys]").forEach((k) => {
       k.textContent = keyLabel(k.dataset.keys!);
     });
@@ -111,7 +116,10 @@ export class CommandBar {
     const hidePreview = (delay: number) => {
       clearTimeout(this.previewTimer);
       this.previewTimer = setTimeout(() => {
-        if (!this.hovering && !wrap.contains(document.activeElement)) preview.hidden = true;
+        if (!this.hovering && !wrap.contains(document.activeElement)) {
+          preview.hidden = true;
+          onPeek(null);
+        }
       }, delay);
     };
     this.showPreview = showPreview;
@@ -129,8 +137,21 @@ export class CommandBar {
       if (e.key === "Escape" && !preview.hidden) {
         e.stopPropagation();
         preview.hidden = true;
+        onPeek(null);
       }
     });
+    // Point at (or Tab to) a row to see that typo marked in the draft.
+    const list = $("#fix-list");
+    const rowKey = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>("li[data-key]")?.dataset.key ?? null;
+    list.addEventListener("mouseover", (e) => onPeek(rowKey(e)));
+    list.addEventListener("focusin", (e) => onPeek(rowKey(e)));
+    list.addEventListener("mouseleave", () => {
+      if (!list.contains(document.activeElement)) onPeek(null);
+    });
+    list.addEventListener("focusout", (e) => {
+      if (!list.contains(e.relatedTarget as Node)) onPeek(null);
+    });
+
     $("#fix-list").addEventListener("change", (e) => {
       const box = e.target as HTMLInputElement;
       if (box.dataset.key) onToggleFix(box.dataset.key, box.checked);
