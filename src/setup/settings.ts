@@ -1,3 +1,5 @@
+import { KEYS } from "../lib/keys";
+
 export type GoalType = "minutes" | "words";
 
 export interface Settings {
@@ -26,8 +28,6 @@ export const DEFAULT_SETTINGS: Settings = {
   title: "",
 };
 
-const KEY = "woe.settings";
-
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
   const n = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(n)) return fallback;
@@ -55,7 +55,7 @@ export function goalAmount(s: Settings): number {
 
 export function loadSettings(storage: Storage = localStorage): Settings {
   try {
-    const raw = storage.getItem(KEY);
+    const raw = storage.getItem(KEYS.settings);
     return normalizeSettings(raw ? JSON.parse(raw) : {});
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -64,7 +64,7 @@ export function loadSettings(storage: Storage = localStorage): Settings {
 
 export function saveSettings(s: Settings, storage: Storage = localStorage): void {
   try {
-    storage.setItem(KEY, JSON.stringify(s));
+    storage.setItem(KEYS.settings, JSON.stringify(s));
   } catch {
     /* storage full or disabled: settings just won't persist */
   }

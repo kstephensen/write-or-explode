@@ -5,7 +5,7 @@
 import aff from "../../node_modules/dictionary-en/index.aff?raw";
 import dic from "../../node_modules/dictionary-en/index.dic?raw";
 import { createChecker, type Checker } from "./checker";
-import { loadPersonalWords } from "../lib/storage";
+import { loadPersonalWords } from "./dictionary";
 
 export function loadChecker(): Checker {
   return createChecker(aff, dic, loadPersonalWords());

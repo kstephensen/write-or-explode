@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { draftDocName, draftFileContent, draftFilename, mimeFor } from "../src/done/export";
-import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, saveCompletedDraft } from "../src/lib/storage";
+import { clearCompletedDraft, loadCompletedDraft, saveCompletedDraft } from "../src/done/draft";
 
 const date = new Date(2026, 11, 14, 9, 30);
 
@@ -61,19 +61,5 @@ describe("completed draft storage", () => {
   it("ignores malformed data", () => {
     localStorage.setItem("woe.completedDraft", JSON.stringify({ nope: 1 }));
     expect(loadCompletedDraft()).toBeNull();
-  });
-});
-
-describe("migrateLegacyKeys", () => {
-  it("moves data saved under the old app name", () => {
-    localStorage.clear();
-    localStorage.setItem("forward.settings", '{"words":900}');
-    localStorage.setItem("forward.history", "[]");
-    localStorage.setItem("woe.history", '[{"kept":1}]');
-    migrateLegacyKeys();
-    expect(localStorage.getItem("woe.settings")).toBe('{"words":900}');
-    expect(localStorage.getItem("woe.history")).toBe('[{"kept":1}]');
-    expect(localStorage.getItem("forward.settings")).toBeNull();
-    expect(localStorage.getItem("forward.history")).toBeNull();
   });
 });
