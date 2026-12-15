@@ -6,7 +6,8 @@
 
 Write or Explode separates drafting from editing, and it only does the drafting. There's no backspace, no going back and no stopping. All the editing happens afterwards.
 
-- Static web app: Vite + vanilla TypeScript, no framework, no backend, no accounts
+- Static web app: Vite + vanilla TypeScript, no framework
+- Optional sign-in with Google, served by a small Cloudflare Worker with a D1 database. Everything works without it.
 - Builds to a **single self-contained `index.html`** that also runs from `file://`
 - Runs full-screen on a **Raspberry Pi** in Chromium kiosk mode
 
@@ -73,6 +74,14 @@ A misspelling that appears several times is one step, and the fix changes every 
 - **Where it works:** on writeorexplode.com and `localhost`. It's hidden when you open `index.html` from disk and on preview URLs, because Google only accepts sign-ins from addresses registered with it.
 - **Testing mode:** while the Google app is in testing, only accounts listed as test users can save.
 
+## Accounts
+
+Accounts are optional. Sign in with Google from the bar at the bottom of the start page. For now an account just knows who you are. Syncing your streak and stats across devices comes next. Everything works the same without an account, and drafts never leave your device.
+
+- **What's stored:** your Google account id, email, name and profile picture, plus a sign-in session (only a hash of its token). Nothing you write is stored.
+- **Sign out** ends the session on this device. **Delete account…** removes your account and everything stored with it. Your drafts and stats on this device stay.
+- Sign-in only shows on writeorexplode.com and on `localhost`. It's hidden when the page is opened from disk, when you're offline, and anywhere the API isn't running (such as `npm run dev` on its own, `npm run preview` and the Pi).
+
 ## Quick start
 
 Requires Node.js 22.12 or newer.
@@ -86,20 +95,30 @@ npm run dev          # http://localhost:5173
 
 To choose a Drive folder locally, copy `.env.example` to `.env.local` and add a Google Picker API key. Without one, Save to Drive still works and uses the Write or Explode folder.
 
+To work on sign-in, also run the API locally. It needs no Cloudflare login; the database is a local file in `.wrangler/`.
+
+```sh
+npm run dev:api      # builds, sets up the local database, then serves the app and /api at http://localhost:8787
+npm run dev          # in a second terminal: http://localhost:5173 with hot reload, /api passed through to :8787
+```
+
+Use `localhost`, not `127.0.0.1`: Google only accepts the origins registered for this app's client ID (`localhost`, `localhost:5173` and `localhost:8787`). To look at the local data: `npx wrangler d1 execute write-or-explode --local --command "select * from users"`.
+
 Other scripts:
 
 | Command | What it does |
 |---|---|
 | `npm run build` | Type-checks and builds `dist/index.html`, a single self-contained file |
 | `npm run preview` | Serves the build at http://localhost:5173 |
-| `npm test` | Unit tests (Vitest) |
+| `npm run dev:api` | Builds, applies database migrations locally, and runs the Worker (app + `/api`) at http://localhost:8787 |
+| `npm test` | Unit tests (Vitest): the app in jsdom, and the Worker in the Workers runtime with a local D1 database |
 | `npm run test:e2e` | End-to-end tests in Chromium and WebKit (Playwright). Run `npx playwright install chromium webkit` once first. |
 
 **Opening `index.html` directly:** after `npm run build`, open `dist/index.html` in a browser. Everything works from disk, offline.
 
 ## Deploying
 
-The live site is [writeorexplode.com](https://writeorexplode.com), served by [Cloudflare Workers static assets](https://developers.cloudflare.com/workers/static-assets/). `wrangler.jsonc` tells Cloudflare to serve `dist/` on that domain. There's no server code.
+The live site is [writeorexplode.com](https://writeorexplode.com), served by [Cloudflare Workers static assets](https://developers.cloudflare.com/workers/static-assets/). `wrangler.jsonc` tells Cloudflare to serve `dist/` on that domain. Only `/api/*` runs the Worker (`worker/index.ts`); everything else is served straight from `dist/`. The Worker stores accounts in a [D1](https://developers.cloudflare.com/d1/) database. There are no secrets: the Google client ID is public.
 
 Deploys run through Cloudflare's GitHub integration (*Workers Builds*). Every push to `main` builds and goes live:
 
@@ -109,7 +128,15 @@ Deploys run through Cloudflare's GitHub integration (*Workers Builds*). Every pu
 
 To deploy by hand instead, run `npx wrangler login` once, then `npm run build && npx wrangler deploy`.
 
-**Forking?** Change `name` and the `routes` in `wrangler.jsonc` to your own domain, or delete `routes` to use a free `*.workers.dev` address. `dist/` is plain static files, so any static host works too. For Save to Drive, use your own Google Cloud project: set `CLIENT_ID` and `APP_ID` in `src/drive.ts`, and your domain in `isDriveOrigin`.
+**Database changes** are SQL files in `migrations/`. They aren't applied by deploys. Apply new ones to the live database by hand, before merging the change that needs them:
+
+```sh
+npx wrangler d1 migrations apply write-or-explode --remote
+```
+
+**Branch previews:** branch builds run `wrangler preview`. Previews don't inherit the database binding, so they never touch live data. On a preview, `/api` answers 503 and sign-in is hidden (Google doesn't accept preview hostnames anyway). The build log warns about the missing `DB` binding; that's expected.
+
+**Forking?** Change `name` and the `routes` in `wrangler.jsonc` to your own domain, or delete `routes` to use a free `*.workers.dev` address. For sign-in, create your own D1 database (`npx wrangler d1 create <name>`) and Google OAuth client, and put their ids in `wrangler.jsonc` and `shared/google.ts`. For Save to Drive, set `CLIENT_ID` and `APP_ID` in `src/drive.ts`, and your domain in `isDriveOrigin`. `dist/` is plain static files, so any static host works too, just without sign-in.
 
 ## Raspberry Pi (kiosk mode)
 
@@ -159,6 +186,11 @@ src/commandBar.ts     the Done screen's command bar: shortcuts, typo counts, aut
 src/storage.ts        localStorage helpers, completed-draft safety net, personal dictionary
 src/stats.ts          history, streak, weekly words
 src/settings.ts       defaults, limits, persistence
+src/account.ts        optional sign-in: the account spot on the start page
+src/gis.ts            loads Google's sign-in library on demand
+shared/google.ts      Google client ID and sign-in origins (used by the app and the Worker)
+worker/               the Worker: /api routes, Google ID token checks, sessions, accounts; tests in worker/test
+migrations/           D1 database schema (SQL migrations)
 src/prompts.json      essay prompts
 tests/                unit tests (Vitest)
 e2e/                  browser tests (Playwright)
