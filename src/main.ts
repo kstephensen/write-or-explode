@@ -158,17 +158,20 @@ settingsPanel.addEventListener("keydown", (e) => {
   setSettingsOpen(false);
 });
 
-// Enter starts writing from anywhere on the setup screen that doesn't use Enter itself.
-document.addEventListener("keydown", (e) => {
-  if (e.key !== "Enter" || e.isComposing || $("#screen-setup").hidden) return;
-  const t = e.target as HTMLElement;
-  if (t.closest("button, a, textarea, [contenteditable]") || e.defaultPrevented) return;
-  if (t.closest("input")) {
-    if ((t as HTMLInputElement).type === "text" || (t as HTMLInputElement).type === "number") return; // the form submits itself
-  }
-  e.preventDefault();
-  form.requestSubmit();
-});
+// On the start page, Enter only ever starts writing: whatever has focus (Change,
+// Random prompt, a setting), it never opens or toggles anything. Capture phase,
+// so a focused button never sees it. Space and clicks still work as usual.
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key !== "Enter" || e.isComposing || e.repeat || $("#screen-setup").hidden) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    form.requestSubmit();
+  },
+  true,
+);
 
 function renderStats(): void {
   const el = $("#stats");

@@ -16,7 +16,7 @@ test("the start page shows the settings as one line; Change opens them", async (
   await expect(page.locator("#settings")).toBeHidden();
   await expect(page.locator("#setup-summary")).toHaveText("15 minutes · 5s grace · hardcore");
   await page.locator("#btn-adjust").focus();
-  await page.keyboard.press("Enter"); // from the keyboard, focus moves into the settings
+  await page.keyboard.press("Space"); // from the keyboard, focus moves into the settings
   await expect(page.locator("#settings")).toBeVisible();
   await expect(page.locator("#goal-amount")).toBeFocused();
   await page.locator("#goal-amount").fill("20");
@@ -38,6 +38,18 @@ test("Enter starts writing, from the prompt or from nowhere in particular", asyn
   await page.locator("body").press("Enter");
   await expect(editor(page)).toBeVisible();
 });
+
+for (const target of ["#btn-adjust", "#btn-prompt", "#hardcore", "#grace"]) {
+  test(`Enter on ${target} starts writing and never opens or changes a setting`, async ({ page }) => {
+    await open(page, { hardcore: true });
+    if (target !== "#btn-adjust" && target !== "#btn-prompt") await page.locator("#btn-adjust").click();
+    await page.locator(target).focus();
+    await page.keyboard.press("Enter");
+    await expect(editor(page)).toBeVisible();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("woe.settings")!));
+    expect(saved).toMatchObject({ hardcore: true, title: "" });
+  });
+}
 
 test("settings are remembered between visits", async ({ page }) => {
   await open(page, { goalType: "minutes", amount: 15 });
