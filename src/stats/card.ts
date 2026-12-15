@@ -1,7 +1,8 @@
 /**
  * The streak card: opens from the streak line on the home page. Four figures (streak, longest
- * streak, words kept, drafts finished and exploded), then a grid of the last 26 weeks, one
- * cell per day, shaded by words kept. Point at a day to read it in the line underneath.
+ * streak, words written, drafts finished and exploded), then a grid of the last 26 weeks, one
+ * cell per day, shaded by words kept, with a pixel crown in the best day. Point at a day to read
+ * it in the line underneath.
  */
 import type { ChartCell, ChartData } from "./stats";
 
@@ -34,6 +35,12 @@ function restingDetail(data: ChartData): string {
   return `Best day: ${plural(data.best.words, "word")}, ${dateLabel(data.best.day, { month: "short", day: "numeric" })}`;
 }
 
+/** The day note, with the crown beside it whenever it's about the best day. */
+function showDetail(detail: HTMLElement, text: string, best: boolean): void {
+  detail.textContent = text;
+  if (best) detail.prepend(el("span", "crown"));
+}
+
 function figure(value: string, label: string): HTMLElement {
   const f = el("div", "stats-fig");
   f.append(el("strong", "", value), el("span", "", label));
@@ -45,7 +52,7 @@ export function renderStatsCard(root: HTMLElement, data: ChartData): void {
   figures.append(
     figure(data.currentStreak.toLocaleString(), "day streak"),
     figure(data.longestStreak.toLocaleString(), "longest streak"),
-    figure(data.words.toLocaleString(), "words kept"),
+    figure(data.words.toLocaleString(), "words written"),
     figure(`${data.finished.toLocaleString()} · ${data.exploded.toLocaleString()}`, "finished · exploded"),
   );
 
@@ -54,7 +61,7 @@ export function renderStatsCard(root: HTMLElement, data: ChartData): void {
   heat.setAttribute("role", "img");
   heat.setAttribute(
     "aria-label",
-    `Last 26 weeks: ${plural(data.words, "word")} kept on ${plural(data.weeks.flat().filter((c) => c.words > 0).length, "day")}. ${restingDetail(data)}`,
+    `Last 26 weeks: ${plural(data.words, "word")} written on ${plural(data.weeks.flat().filter((c) => c.words > 0).length, "day")}. ${restingDetail(data)}`,
   );
   DAY_LABELS.forEach((label, row) => {
     if (!label) return;
@@ -75,6 +82,7 @@ export function renderStatsCard(root: HTMLElement, data: ChartData): void {
       cell.dataset.level = String(c.level);
       if (c.exploded && !c.finished) cell.classList.add("exploded");
       if (c.day === data.today) cell.classList.add("today");
+      if (c.day === data.best?.day) cell.classList.add("best");
       cell.style.gridColumn = String(w + 2);
       cell.style.gridRow = String(d + 2);
       cells.set(c.day, c);
@@ -82,13 +90,17 @@ export function renderStatsCard(root: HTMLElement, data: ChartData): void {
     }),
   );
 
-  const detail = el("span", "heat-detail", restingDetail(data));
+  const detail = el("span", "heat-detail");
+  const rest = () => showDetail(detail, restingDetail(data), !!data.best);
+  rest();
   heat.addEventListener("mouseover", (e) => {
     const day = (e.target as HTMLElement).dataset.day;
     const c = day ? cells.get(day) : undefined;
-    detail.textContent = c ? dayDetail(c) : restingDetail(data);
+    if (!c) rest();
+    else if (c.day === data.best?.day) showDetail(detail, `${dayDetail(c)} · best day`, true);
+    else showDetail(detail, dayDetail(c), false);
   });
-  heat.addEventListener("mouseleave", () => (detail.textContent = restingDetail(data)));
+  heat.addEventListener("mouseleave", rest);
 
   const legend = el("span", "heat-legend");
   legend.setAttribute("aria-hidden", "true");
