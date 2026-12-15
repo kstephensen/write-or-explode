@@ -1,5 +1,4 @@
 import "./styles.css";
-import { DriveAuth, DriveError, getClientId, loadGis, saveDraftToDrive } from "./drive";
 import { Editor } from "./editor";
 import { explode } from "./explosion";
 import { installIcons } from "./icons";
@@ -268,7 +267,7 @@ finalEl.addEventListener("beforeinput", () => finalScroll.before());
 const exportMsg = $("#export-msg");
 /** The completed draft on screen, or null. */
 let draft: CompletedDraft | null = null;
-/** True once the current text has been exported (copy, download, Drive). */
+/** True once the current text has been exported (copy or download). */
 let exported = false;
 
 function win(): void {
@@ -312,7 +311,6 @@ function showComplete(d: CompletedDraft, opts: { exported: boolean; focusEnd?: b
     setTyposButton("Checking spelling…", false);
     loadSpell().then(countTypos, () => setTyposButton("Spellcheck unavailable", false));
   }
-  if (driveAvailable()) loadGis().catch(() => {}); // warm up so the consent popup opens on click
   if (opts.focusEnd) {
     // Editing is unlocked: let the writer finish the sentence they were on.
     finalEl.focus({ preventScroll: true });
@@ -446,57 +444,6 @@ function download(format: DownloadFormat): void {
 
 $("#btn-download-md").addEventListener("click", () => download("md"));
 $("#btn-download-txt").addEventListener("click", () => download("txt"));
-
-// ---------- Google Drive ----------
-
-const btnDrive = $<HTMLButtonElement>("#btn-drive");
-const clientId = getClientId();
-const driveAuth = clientId ? new DriveAuth(clientId) : null;
-
-function driveAvailable(): boolean {
-  return !!driveAuth && location.protocol !== "file:";
-}
-
-btnDrive.addEventListener("click", () => {
-  if (!draft || btnDrive.disabled) return;
-  if (!driveAuth) {
-    setMessage("Google Drive isn’t set up: add VITE_GOOGLE_CLIENT_ID (see README). Copy and Download still work.", "error");
-    return;
-  }
-  if (location.protocol === "file:") {
-    setMessage("Google Drive needs the app served over http(s) (npm run dev / preview). Copy and Download still work.", "error");
-    return;
-  }
-  const snapshot = { text: finalText(), title: draft.title, date: new Date(draft.completedAt) };
-  btnDrive.disabled = true;
-  setMessage("Connecting to Google…");
-  // requestToken() is called synchronously inside the click so the popup isn't blocked.
-  driveAuth
-    .requestToken()
-    .then((token) => {
-      setMessage("Saving to Google Drive…");
-      return saveDraftToDrive(token, snapshot);
-    })
-    .then((doc) => {
-      if (finalText() === snapshot.text) markExported();
-      const link = document.createElement("a");
-      link.href = doc.webViewLink;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = "Open in Google Docs";
-      const msg = document.createDocumentFragment();
-      msg.append("Saved to Write or Explode Drafts. ", link);
-      setMessage(msg, "ok");
-    })
-    .catch((err: unknown) => {
-      if (err instanceof DriveError && err.status === 401) driveAuth.invalidate();
-      const text = err instanceof Error ? err.message : "Saving to Google Drive failed.";
-      setMessage(`${text} Your draft is still here. Copy or Download still work.`, "error");
-    })
-    .finally(() => {
-      btnDrive.disabled = false;
-    });
-});
 
 $("#btn-another").addEventListener("click", () => {
   if (draft && !exported && !confirm("This draft hasn’t been exported. Discard it and start over?")) return;

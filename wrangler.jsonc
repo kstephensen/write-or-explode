@@ -1,0 +1,15 @@
+// Cloudflare Workers config: serves the static build in dist/ (no server code).
+// Deploys run from Cloudflare's GitHub integration on every push to main.
+// Forking? Change "name" and "routes" to your own, or remove "routes" to use *.workers.dev.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "write-or-explode",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": "./dist"
+  },
+  "routes": [
+    { "pattern": "writeorexplode.com", "custom_domain": true },
+    { "pattern": "www.writeorexplode.com", "custom_domain": true }
+  ]
+}

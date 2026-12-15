@@ -2,13 +2,12 @@
 
 <img src="src/assets/logo.png" width="192" height="192" alt="Pixel-art bomb with a red 00:01 timer, exploding" style="image-rendering: pixelated">
 
-**A no-editing drafting app.** Set a goal, then type. Stop for more than a few seconds and the draft is gone. Reach the goal and you export it to edit somewhere else, usually Google Docs.
+**A no-editing drafting app.** Set a goal, then type. Stop for more than a few seconds and the draft is gone. Reach the goal and you export it to edit somewhere else.
 
 Write or Explode separates drafting from editing, and it only does the drafting. There's no backspace, no going back and no stopping. All the editing happens afterwards.
 
 - Static web app: Vite + vanilla TypeScript, no framework, no backend, no accounts
 - Builds to a **single self-contained `index.html`** that also runs from `file://`
-- Optional **Save to Google Drive**, client-side only, using the narrow `drive.file` scope
 - Runs full-screen on a **Raspberry Pi** in Chromium kiosk mode
 
 ## How it works
@@ -21,7 +20,6 @@ Write or Explode separates drafting from editing, and it only does the drafting.
    - **Fix typos** (⌥S / Alt+S): a keyboard-first review, one misspelling at a time (see below)
    - **Copy to clipboard**: the exact draft as plain text
    - **Download**: `YYYY-MM-DD-<title-slug or "draft">.md` (title as an H1), or `.txt`. Paragraphs are separated by a blank line.
-   - **Save to Google Drive**: a new, editable Google Doc in a `Write or Explode Drafts` folder, with an *Open in Google Docs* link
    - **Write another**: back to setup with a blank prompt. It asks first if the draft hasn't been exported.
 
 **Hardcore mode** (on by default) blocks everything that deletes text or moves back through it until the goal is reached:
@@ -76,43 +74,23 @@ Other scripts:
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:e2e` | End-to-end tests in Chromium and WebKit (Playwright). Run `npx playwright install chromium webkit` once first. |
 
-**Opening `index.html` directly:** after `npm run build`, open `dist/index.html` in a browser. Everything works except Google Drive, because Google sign-in needs an `http(s)` origin. Copy and Download still work.
+**Opening `index.html` directly:** after `npm run build`, open `dist/index.html` in a browser. Everything works from disk, offline.
 
-**Deploying:** `dist/` is plain static files, so you can put them on any static host (GitHub Pages, Netlify, Cloudflare Pages, S3…). If you want Drive saving there, add that URL as an authorized JavaScript origin (see below).
+## Deploying
 
-## Google Drive setup
+The live site is [writeorexplode.com](https://writeorexplode.com), served by [Cloudflare Workers static assets](https://developers.cloudflare.com/workers/static-assets/). `wrangler.jsonc` tells Cloudflare to serve `dist/` on that domain. There's no server code and no secrets.
 
-Saving to Drive needs your own OAuth Client ID. Without one, the app works normally and the Drive button explains what's missing.
+Deploys run through Cloudflare's GitHub integration (*Workers Builds*). Every push to `main` builds and goes live:
 
-1. **Create a Google Cloud project** at <https://console.cloud.google.com/projectcreate>.
-2. **Enable the Google Drive API**: *APIs & Services → Library → Google Drive API → Enable*.
-3. **Configure the OAuth consent screen**: *APIs & Services → OAuth consent screen* (in newer consoles, *Google Auth Platform → Branding / Audience / Data access*).
-   - User type: **External**
-   - Publishing status: leave it in **Testing**
-   - Add yourself, and anyone else who'll use it, under **Test users**
-   - Scope: add `https://www.googleapis.com/auth/drive.file`. It's a non-sensitive scope that only covers files this app creates.
-4. **Create an OAuth client ID**: *APIs & Services → Credentials → Create credentials → OAuth client ID*.
-   - Application type: **Web application**
-   - **Authorized JavaScript origins:** `http://localhost:5173`, plus every deployed URL, such as `https://you.github.io`. Origins have no path and no trailing slash.
-   - No redirect URIs are needed.
-5. Copy the client ID into `.env.local`:
+- **Build command:** `npm run build`
+- **Deploy command:** `npx wrangler deploy`
+- **Build variable:** `NODE_VERSION` = `22`
 
-   ```sh
-   cp .env.example .env.local
-   # then edit .env.local:
-   VITE_GOOGLE_CLIENT_ID=1234567890-abc123.apps.googleusercontent.com
-   ```
+To deploy by hand instead, run `npx wrangler login` once, then `npm run build && npx wrangler deploy`.
 
-   Restart `npm run dev`. For a deployed build, set `VITE_GOOGLE_CLIENT_ID` in the environment when you run `npm run build`. The ID is baked into the page. OAuth client IDs aren't secret, but `.env.local` is git-ignored anyway.
+**Forking?** Change `name` and the `routes` in `wrangler.jsonc` to your own domain, or delete `routes` to use a free `*.workers.dev` address. `dist/` is plain static files, so any static host works too.
 
-**What happens on save:**
-1. The first click on *Save to Google Drive* opens Google's consent popup. Nothing is requested on page load.
-2. Write or Explode finds or creates a `Write or Explode Drafts` folder in My Drive and remembers its ID.
-3. It uploads the draft as `text/plain` with the Google Docs mimeType, so Drive converts it into an editable Doc named `YYYY-MM-DD — <title or "Draft">`.
-
-Because the only scope is `drive.file`, the app can't see any of your other files.
-
-If sign-in or the upload fails, you get a clear message and the draft stays on screen and in storage. Copy and Download keep working.
+The Google Drive export that used to be here was removed for now. It's in the git history (up to commit `9f0db11`, `src/drive.ts`) if it comes back.
 
 ## Raspberry Pi (kiosk mode)
 
@@ -139,8 +117,6 @@ Kiosk mode is already full-screen. `?fullscreen=1` also asks the browser for ful
 
 To launch on boot, add the two commands to a script and run it from your desktop session's autostart, for example `~/.config/labwc/autostart` on Bookworm's Wayland desktop.
 
-Drive saving on the Pi works the same way. `http://localhost:5173` must be an authorized origin, which it already is if you followed the steps above.
-
 ## Project layout
 
 ```
@@ -156,7 +132,6 @@ src/export.ts         copy, download, filenames
 src/explosion.ts      the 8-bit explosion when a draft is lost
 src/icons.ts          favicons (inlined, so the build stays one file)
 src/assets/           logo (96×96, shown at 2×), defused bomb, favicons
-src/drive.ts          Google Identity Services and Drive REST v3
 src/spell/            tokenizer, typo-aware ranking, nspell checker, lazy dictionary loader
 src/review/           Fix typos: review model (decisions, undo, apply) and keyboard overlay
 src/storage.ts        localStorage helpers, completed-draft safety net, personal dictionary
@@ -164,7 +139,7 @@ src/stats.ts          history, streak, weekly words
 src/settings.ts       defaults, limits, persistence
 src/prompts.json      essay prompts
 tests/                unit tests (Vitest)
-e2e/                  browser tests (Playwright, Google mocked)
+e2e/                  browser tests (Playwright)
 TESTING.md            manual test checklist
 design/               the original logo artwork the pixel assets were made from
 ```

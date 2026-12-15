@@ -1,8 +1,8 @@
 # Manual test checklist
 
-These checks match the spec's acceptance criteria. Most are also covered automatically: `npm test` runs the unit tests, and `npm run test:e2e` runs the Playwright suite in Chromium and WebKit with Google mocked. This list is for checking by hand in real browsers, on a phone and on the Pi.
+These checks match the spec's acceptance criteria. Most are also covered automatically: `npm test` runs the unit tests, and `npm run test:e2e` runs the Playwright suite in Chromium and WebKit. This list is for checking by hand in real browsers, on a phone and on the Pi.
 
-**Setup for testing:** `npm run dev`, open http://localhost:5173. A **3 s grace period** and a **50-word goal** (or a **1-minute** goal) make the loops quick. For the Drive checks, set `VITE_GOOGLE_CLIENT_ID` in `.env.local` (see README).
+**Setup for testing:** `npm run dev`, open http://localhost:5173. A **3 s grace period** and a **50-word goal** (or a **1-minute** goal) make the loops quick.
 
 Browsers: ☐ Chrome (current) ☐ Safari (current) ☐ Chromium kiosk on Raspberry Pi ☐ a phone (iOS Safari / Android Chrome)
 
@@ -78,36 +78,19 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 - [ ] With no title, the file is named `YYYY-MM-DD-draft.md` and has no heading.
 - [ ] **.txt** saves the same name with `.txt` and a plain first-line title.
 
-## 6. Save to Google Drive creates an editable Doc
-
-- [ ] The first click on **Save to Google Drive** opens Google's consent popup. It asks only for access to *files created by this app* (`drive.file`), and nothing on page load.
-- [ ] After consent you see "Saved to Write or Explode Drafts. **Open in Google Docs**".
-- [ ] The link opens an editable Google Doc named `YYYY-MM-DD — <title or Draft>` containing the draft.
-- [ ] In Drive, the Doc is inside a **Write or Explode Drafts** folder in My Drive.
-- [ ] Save a second draft. It goes into the **same** folder, not a new one.
-- [ ] Delete the Write or Explode Drafts folder in Drive, then save again. A new folder is created and the save succeeds.
-
-## 7. A failed Drive save keeps the draft
-
-- [ ] Close the consent popup without choosing an account. An error explains it, and the draft is still on screen.
-- [ ] Deny consent. Same result.
-- [ ] Go offline (DevTools → Network → Offline) and click Save. An error appears, and **Copy** and **Download** still work.
-- [ ] Without `VITE_GOOGLE_CLIENT_ID`, the button explains Drive isn't set up and nothing breaks.
-- [ ] Open `dist/index.html` from disk (`file://`). The Drive button explains it needs http(s), and Copy and Download work.
-
-## 8. A completed draft survives a refresh until it's exported
+## 6. A completed draft survives a refresh until it's exported
 
 - [ ] Finish a session, then refresh. The Done screen comes back with the draft, including edits made on the Done screen.
 - [ ] Close the tab with an unexported draft. The browser asks for confirmation.
 - [ ] **Write another** with an unexported draft asks "Discard it?". Cancel keeps you on the Done screen.
-- [ ] Copy, Download or Save to Drive, then refresh. You're back on the setup screen with no prompt.
+- [ ] Copy or Download, then refresh. You're back on the setup screen with no prompt.
 - [ ] Mid-session (not yet complete), refresh. The draft is gone, by design.
 
-## 9. Runs in Chrome, Safari and on the Pi
+## 7. Runs in Chrome, Safari and on the Pi
 
 - [ ] Current Chrome: all of the above.
 - [ ] Current Safari: all of the above.
-- [ ] Raspberry Pi: `npm run preview` + `chromium-browser --kiosk "http://localhost:5173/?fullscreen=1"`. The app fills the screen, typing feels responsive, the fade is smooth, and Drive saving works after adding `http://localhost:5173` as an authorized origin.
+- [ ] Raspberry Pi: `npm run preview` + `chromium-browser --kiosk "http://localhost:5173/?fullscreen=1"`. The app fills the screen, typing feels responsive, and the fade is smooth.
 - [ ] Desktop: `?fullscreen=1` enters fullscreen on the first click or key press. The **Full screen** button and the **F** key toggle it on the setup and Done screens.
 
 ## Extras
