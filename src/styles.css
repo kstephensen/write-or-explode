@@ -1583,13 +1583,20 @@ body.reviewing {
   }
 }
 
-/* Privacy and Terms links on the start page: quieter than the commands beside them. */
-.cmd.legal {
+/* Privacy and Terms: a faint line under the form, out of the bottom bar. */
+.legal {
+  margin: 2.5rem 0 0;
   color: var(--fg-faint);
+  font-family: var(--sans);
+  font-size: 12px;
+}
+
+.legal a {
+  color: inherit;
   text-decoration: none;
 }
 
-.cmd.legal:hover,
-.cmd.legal:focus-visible {
+.legal a:hover,
+.legal a:focus-visible {
   color: var(--fg-dim);
 }
