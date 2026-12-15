@@ -19,7 +19,7 @@ Browsers: ☐ Chrome (current) ☐ Safari (current) ☐ Chromium kiosk on Raspbe
 - [ ] The setup screen shows the pixel bomb logo with crisp, square pixels (not blurry), and the browser tab shows the bomb favicon.
 - [ ] Losing a draft plays a short pixel explosion from where you stopped, then shows **Gone. Start again.** With "reduce motion" turned on in your system settings, it goes straight to Gone.
 - [ ] The Done screen shows the small defused bomb (green timer) beside **Done.**
-- [ ] **Write another** returns to setup with the prompt field empty.
+- [ ] **New draft** returns to setup with the prompt field empty.
 
 ## 1b. Paragraphs and scrolling
 
@@ -54,7 +54,11 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 
 ## 3b. Fix typos
 
-- [ ] Finish a draft with a few typos, such as *teh*, *Teh*, *brwon* and *andthe*. The header button reads **Fix typos · N** shortly after Done appears.
+- [ ] Finish a draft with a few typos, such as *teh*, *Teh*, *brwon*, *andthe*, *wierd* and a name. Shortly after Done appears, the bar shows **Auto-fix N** (highlighted) and **Review M**.
+- [ ] Hover over **Auto-fix**. A list shows each change (*teh → the ×2*…), and it scrolls if long. Untick one; the count drops.
+- [ ] Press ⌥⇧S (Alt+Shift+S). Only the ticked typos change and glow briefly; *wierd* and the name are untouched. The bar says "Fixed N typos ✓ ⌘Z Undo · M to look at".
+- [ ] ⌘Z (Ctrl+Z) puts everything back. Typing anything instead makes the undo offer go away.
+- [ ] Hovering over each bar item brightens it, including the highlighted one.
 - [ ] Press ⌥S (Alt+S). The review opens on the first typo, shown in its sentence, and "1 of N" is shown.
 - [ ] The likely fix is option 1 (*the*, *brown*, *and the*). **Enter** accepts it and the next typo slides in.
 - [ ] **←** goes back and undoes. **2**/**3** pick other suggestions. **E** lets you type a fix and **Enter** saves it.
@@ -68,21 +72,24 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 
 ## 4. Copy puts the exact draft on the clipboard
 
-- [ ] Click **Copy to clipboard**. It shows "Copied."
+- [ ] With nothing selected, press ⌘C (Ctrl+C), or click **Copy all**. It shows "Copied ✓", and **New draft** becomes the highlighted step.
+- [ ] Select a sentence and press ⌘C. Only that sentence is copied, as usual.
 - [ ] Paste into a plain text editor. The text is identical to the draft, including any edits made on the Done screen, and has no title line.
 
 ## 5. Download creates a correctly named file
 
+- [ ] Press ⌘S (Ctrl+S): the file downloads (no browser Save dialog).
 - [ ] With a title like *On Boredom, Mostly*, **Download .md** saves `YYYY-MM-DD-on-boredom-mostly.md` with today's date.
 - [ ] The file starts with `# On Boredom, Mostly`, a blank line, then the draft, with a blank line between paragraphs.
 - [ ] With no title, the file is named `YYYY-MM-DD-draft.md` and has no heading.
-- [ ] **.txt** saves the same name with `.txt` and a plain first-line title.
+- [ ] Click **.txt** next to Download: Download now says *.txt*, and saves the same name with `.txt` and a plain first-line title. After a refresh it's still *.txt*.
 
 ## 6. A completed draft survives a refresh until it's exported
 
 - [ ] Finish a session, then refresh. The Done screen comes back with the draft, including edits made on the Done screen.
 - [ ] Close the tab with an unexported draft. The browser asks for confirmation.
-- [ ] **Write another** with an unexported draft asks "Discard it?". Cancel keeps you on the Done screen.
+- [ ] ⌘↵ (Ctrl+Enter) with an unexported draft: the bar asks "Not exported yet." **Esc** keeps editing; **↵** discards and starts new; ⌘C / ⌘S export and then start new. Typing anything also keeps editing.
+- [ ] After exporting, ⌘↵ goes straight to setup.
 - [ ] Copy or Download, then refresh. You're back on the setup screen with no prompt.
 - [ ] Mid-session (not yet complete), refresh. The draft is gone, by design.
 

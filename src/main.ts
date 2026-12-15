@@ -1,19 +1,21 @@
 import "./styles.css";
+import { CommandBar, isMod, type Command, type TypoCounts } from "./commandBar";
 import { Editor } from "./editor";
 import { explode } from "./explosion";
 import { installIcons } from "./icons";
-import { caretRect, caretToEnd, initEditing, plainTextBehaviour, readText, renderText, typewriter } from "./richtext";
+import { caretOffset, caretRect, caretToEnd, initEditing, rangeFor, setCaret, plainTextBehaviour, readText, renderText, typewriter } from "./richtext";
 import { copyText, downloadText, draftFileContent, draftFilename, type DownloadFormat } from "./export";
 import { IdleTimer } from "./idleTimer";
 import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./fullscreen";
 import { ProgressView } from "./progress";
 import prompts from "./prompts.json";
-import { describeTally } from "./review/model";
+import { applyWithMarks, decide, describeTally, startReview } from "./review/model";
 import { ReviewView } from "./review/view";
 import { Session } from "./session";
-import type { Checker } from "./spell/checker";
+import type { Checker, Typo } from "./spell/checker";
+import { matchCase } from "./spell/rank";
 import { currentStreak, loadHistory, recordSession, wordsThisWeek } from "./stats";
-import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, saveCompletedDraft, type CompletedDraft } from "./storage";
+import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, readJSON, saveCompletedDraft, writeJSON, type CompletedDraft } from "./storage";
 import { formatDuration, wordCount } from "./text";
 import { goalAmount, LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
 
@@ -264,7 +266,6 @@ const finalScroll = typewriter(finalEl, {
   scrollBy: (dy) => window.scrollBy(0, dy),
 });
 finalEl.addEventListener("beforeinput", () => finalScroll.before());
-const exportMsg = $("#export-msg");
 /** The completed draft on screen, or null. */
 let draft: CompletedDraft | null = null;
 /** True once the current text has been exported (copy or download). */
@@ -304,21 +305,22 @@ function showComplete(d: CompletedDraft, opts: { exported: boolean; focusEnd?: b
   $("#complete-title").textContent = d.title;
   $("#complete-title").hidden = !d.title;
   renderSummary();
+  undoAutoFix = null;
+  excludedFixes.clear();
+  autoCandidates = [];
+  bar.setAutoFixes([]);
+  bar.setConfirming(false);
   setMessage("");
   show("complete");
+  typos = { loading: !checker, total: 0, auto: 0 };
+  refreshBar();
   if (checker) countTypos();
-  else {
-    setTyposButton("Checking spelling…", false);
-    loadSpell().then(countTypos, () => setTyposButton("Spellcheck unavailable", false));
-  }
-  if (opts.focusEnd) {
-    // Editing is unlocked: let the writer finish the sentence they were on.
-    finalEl.focus({ preventScroll: true });
-    caretToEnd(finalEl);
-    finalScroll.after(); // bring the end of the draft into view, mid-screen
-  } else {
-    $("#btn-copy").focus();
-  }
+  else loadSpell().then(countTypos, () => setMessage("Spellcheck couldn’t load.", "error"));
+  // Editing is the main job here: the caret goes straight into the draft.
+  finalEl.focus({ preventScroll: true });
+  caretToEnd(finalEl);
+  // Bring the end into view mid-screen, where the writer left off.
+  if (opts.focusEnd) finalScroll.after();
 }
 
 function renderSummary(): void {
@@ -329,14 +331,14 @@ function renderSummary(): void {
 }
 
 function setMessage(content: string | Node, kind: "" | "ok" | "error" = ""): void {
-  exportMsg.className = `export-msg ${kind}`;
-  exportMsg.replaceChildren(content);
+  bar.message(content, kind);
 }
 
 /** Mark the current text as exported: it no longer needs the localStorage safety net. */
 function markExported(): void {
   exported = true;
   clearCompletedDraft();
+  refreshBar();
 }
 
 /** The draft's text changed (typing or fixes): save it and mark it unexported. */
@@ -347,21 +349,39 @@ function updateDraftText(text: string): void {
   exported = false;
   saveCompletedDraft(draft);
   renderSummary();
+  refreshBar();
   scheduleTypoCount();
 }
 
 finalEl.addEventListener("input", () => {
+  // Typing makes "Copied ✓" or "⌘Z Undo" out of date.
+  if (undoAutoFix || exported) setMessage("");
+  undoAutoFix = null;
+  clearHighlights();
   updateDraftText(finalText());
   finalScroll.after();
 });
 
-// ---------- Fix typos ----------
+// ---------- Command bar: fix typos, export, new draft ----------
 
-const btnTypos = $<HTMLButtonElement>("#btn-typos");
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-$("#btn-typos-key").textContent = isMac ? "⌥S" : "Alt+S";
+const bar = new CommandBar(
+  (cmd) => void run(cmd),
+  (key, included) => {
+    if (included) excludedFixes.delete(key);
+    else excludedFixes.add(key);
+    renderAutoFixes();
+  },
+);
 let checker: Checker | null = null;
 let checkerLoading: Promise<Checker> | null = null;
+let typos: TypoCounts = { loading: true, total: 0, auto: 0 };
+/** What auto-fix would change, and the words unticked in its preview (for this draft). */
+let autoCandidates: Array<{ typo: Typo; fix: string }> = [];
+const excludedFixes = new Set<string>();
+/** The text before the last auto-fix, while ⌘Z can still restore it. */
+let undoAutoFix: { before: string; after: string } | null = null;
+let format: DownloadFormat = readJSON<DownloadFormat>("woe.downloadFormat", "md") === "txt" ? "txt" : "md";
+bar.setFormat(format);
 
 /** Load the dictionary (once), off the critical path of showing the Done screen. */
 function loadSpell(): Promise<Checker> {
@@ -371,15 +391,38 @@ function loadSpell(): Promise<Checker> {
   return checkerLoading;
 }
 
-function setTyposButton(label: string, enabled: boolean): void {
-  $("#btn-typos-label").textContent = label;
-  btnTypos.disabled = !enabled;
+/** Highlight the step you're on: fix typos, then export, then start a new draft. */
+function refreshBar(): void {
+  bar.setTypos(typos);
+  bar.setStage(exported ? "new" : !typos.loading && typos.total > 0 ? "fix" : "export", typos);
+}
+
+/** Fixes auto-fix will actually apply: the candidates still ticked. */
+const includedFixes = () => autoCandidates.filter((c) => !excludedFixes.has(c.typo.key));
+
+function renderAutoFixes(): void {
+  bar.setAutoFixes(
+    autoCandidates.map(({ typo, fix }) => ({
+      key: typo.key,
+      from: typo.word,
+      to: matchCase(typo.word, fix),
+      count: typo.occurrences.length,
+      included: !excludedFixes.has(typo.key),
+    })),
+  );
+  typos = { ...typos, auto: includedFixes().length };
+  refreshBar();
 }
 
 function countTypos(): void {
   if (!checker || !draft) return;
-  const n = checker.findTypos(finalText()).length;
-  setTyposButton(n === 0 ? "No typos" : `Fix typos · ${n}`, n > 0);
+  const found = checker.findTypos(finalText());
+  autoCandidates = found.flatMap((typo) => {
+    const fix = checker!.autoFix(typo);
+    return fix ? [{ typo, fix }] : [];
+  });
+  typos = { loading: false, total: found.length, auto: 0 };
+  renderAutoFixes();
 }
 
 let typoCountTimer: ReturnType<typeof setTimeout> | undefined;
@@ -393,6 +436,7 @@ const review = new ReviewView(
   (text, t) => {
     if (text !== finalText()) {
       renderText(finalEl, text);
+      undoAutoFix = null;
       updateDraftText(text);
     }
     countTypos();
@@ -405,56 +449,203 @@ const review = new ReviewView(
 async function openReview(): Promise<void> {
   if (!draft || review.isOpen) return;
   const c = await loadSpell();
-  const typos = c.findTypos(finalText());
-  if (typos.length === 0) {
+  const found = c.findTypos(finalText());
+  if (found.length === 0) {
     countTypos();
     setMessage("No typos found.", "ok");
     return;
   }
   setMessage("");
-  review.open(finalText(), typos);
+  review.open(finalText(), found);
 }
 
-btnTypos.addEventListener("click", () => void openReview());
-document.addEventListener("keydown", (e) => {
-  if (!e.altKey || e.metaKey || e.ctrlKey || e.code !== "KeyS") return;
-  if ($("#screen-complete").hidden || review.isOpen) return;
-  e.preventDefault(); // ⌥S would otherwise type "ß" on a Mac
-  void openReview();
-});
+// ----- Auto-fix -----
 
-$("#btn-copy").addEventListener("click", async () => {
-  if (!draft) return;
+const canHighlight = typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
+let highlightTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearHighlights(): void {
+  clearTimeout(highlightTimer);
+  if (canHighlight) CSS.highlights.delete("autofix");
+}
+
+/** Briefly mark the words auto-fix changed, without touching the editor's DOM. */
+function highlight(marks: Array<{ start: number; end: number }>): void {
+  if (!canHighlight) return;
+  const ranges = marks.map((m) => rangeFor(finalEl, m.start, m.end)).filter((r): r is Range => !!r);
+  CSS.highlights.set("autofix", new Highlight(...ranges));
+  clearTimeout(highlightTimer);
+  highlightTimer = setTimeout(clearHighlights, 2500);
+}
+
+/** Replace the draft text from outside the editor, keeping the caret roughly where it was. */
+function replaceDraftText(text: string): void {
+  const caret = caretOffset(finalEl);
+  renderText(finalEl, text);
+  if (caret !== null) setCaret(finalEl, Math.min(caret, text.length));
+  updateDraftText(text);
+}
+
+async function autoFix(): Promise<void> {
+  if (!draft || review.isOpen) return;
+  await loadSpell();
+  countTypos(); // fresh against the current text
+  const before = finalText();
+  const sure = includedFixes();
+  if (sure.length === 0) {
+    setMessage(
+      typos.total
+        ? CommandBar.compose([`Nothing to fix automatically. ${typos.total} to look at `, { keys: "alt S" }])
+        : "No typos found.",
+      "ok",
+    );
+    return;
+  }
+  let state = startReview(sure.map((s) => s.typo));
+  for (const s of sure) state = decide(state, { kind: "fix", replacement: s.fix });
+  const { text: after, marks } = applyWithMarks(before, state);
+  replaceDraftText(after);
+  undoAutoFix = { before, after };
+  highlight(marks);
+  countTypos();
+  const left = typos.total;
+  const words = (n: number) => `${n} ${n === 1 ? "typo" : "typos"}`;
+  setMessage(
+    CommandBar.compose([
+      `Fixed ${words(sure.length)} ✓  `,
+      { keys: "mod Z" },
+      " Undo",
+      ...(left ? [`  ·  ${left} to look at `, { keys: "alt S" }] : []),
+    ]),
+    "ok",
+  );
+}
+
+function undoLastAutoFix(): boolean {
+  if (!undoAutoFix || finalText() !== undoAutoFix.after) return false;
+  const { before } = undoAutoFix;
+  undoAutoFix = null;
+  clearHighlights();
+  replaceDraftText(before);
+  countTypos();
+  setMessage("Auto-fix undone.");
+  return true;
+}
+
+// ----- Export -----
+
+async function copyAll(): Promise<boolean> {
+  if (!draft) return false;
   try {
     await copyText(finalText());
     markExported();
-    setMessage("Copied.", "ok");
+    setMessage("Copied ✓", "ok");
+    return true;
   } catch {
     setMessage("Couldn’t copy automatically. Select the text and copy it, or download it instead.", "error");
+    return false;
   }
-});
+}
 
-function download(format: DownloadFormat): void {
+function download(): void {
   if (!draft) return;
   const name = draftFilename(draft.title, new Date(draft.completedAt), format);
   downloadText(draftFileContent(finalText(), draft.title, format), name, format);
   markExported();
-  setMessage(`Downloaded ${name}`, "ok");
+  setMessage(`Downloaded ${name} ✓`, "ok");
 }
 
-$("#btn-download-md").addEventListener("click", () => download("md"));
-$("#btn-download-txt").addEventListener("click", () => download("txt"));
+// ----- New draft -----
 
-$("#btn-another").addEventListener("click", () => {
-  if (draft && !exported && !confirm("This draft hasn’t been exported. Discard it and start over?")) return;
+function startNewDraft(): void {
   draft = null;
+  bar.setConfirming(false);
   clearCompletedDraft();
   // A new piece starts from a blank prompt.
   settings = { ...settings, title: "" };
   saveSettings(settings);
   renderSetup();
   show("setup");
-});
+}
+
+/** Start over, asking first (in the bar, not a dialog) if the draft hasn't been exported. */
+function newDraft(): void {
+  if (!draft || exported) startNewDraft();
+  else bar.setConfirming(true);
+}
+
+async function run(cmd: Command): Promise<void> {
+  if (!draft) return;
+  switch (cmd) {
+    case "autofix":
+      return autoFix();
+    case "review":
+      return openReview();
+    case "copy":
+      void copyAll();
+      return;
+    case "download":
+      return download();
+    case "format":
+      format = format === "md" ? "txt" : "md";
+      writeJSON("woe.downloadFormat", format);
+      bar.setFormat(format);
+      return;
+    case "new":
+      return newDraft();
+    case "copy-new":
+      if (await copyAll()) startNewDraft();
+      return;
+    case "download-new":
+      download();
+      startNewDraft();
+      return;
+    case "discard":
+      return startNewDraft();
+    case "stay":
+      bar.setConfirming(false);
+      finalEl.focus({ preventScroll: true });
+      return;
+  }
+}
+
+/** True when nothing is selected in the page, so ⌘C can mean "copy the whole draft". */
+function nothingSelected(): boolean {
+  const sel = document.getSelection();
+  return !sel || sel.rangeCount === 0 || sel.isCollapsed;
+}
+
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if ($("#screen-complete").hidden || review.isOpen || !draft) return;
+    const handle = (cmd: Command) => {
+      e.preventDefault();
+      e.stopPropagation();
+      void run(cmd);
+    };
+    if (bar.confirming) {
+      if (isMod(e) && e.code === "KeyC") handle("copy-new");
+      else if (isMod(e) && e.code === "KeyS") handle("download-new");
+      else if (e.key === "Enter" && !isMod(e) && !e.shiftKey && !e.altKey) handle("discard");
+      else if (e.key === "Escape") handle("stay");
+      else if (!["Shift", "Meta", "Control", "Alt"].includes(e.key)) bar.setConfirming(false); // carry on editing
+      return;
+    }
+    if (e.altKey && !isMod(e) && e.code === "KeyS") {
+      handle(e.shiftKey ? "autofix" : "review"); // ⌥S would otherwise type "ß" on a Mac
+    } else if (isMod(e) && !e.altKey && !e.shiftKey && e.code === "KeyS") {
+      handle("download");
+    } else if (isMod(e) && !e.altKey && !e.shiftKey && e.code === "KeyC" && nothingSelected()) {
+      handle("copy");
+    } else if (isMod(e) && e.key === "Enter") {
+      handle("new");
+    } else if (isMod(e) && !e.shiftKey && e.code === "KeyZ" && undoLastAutoFix()) {
+      e.preventDefault();
+    }
+  },
+  true,
+);
 
 window.addEventListener("beforeunload", (e) => {
   if (draft && !exported) {

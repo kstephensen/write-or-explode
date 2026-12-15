@@ -85,13 +85,18 @@ const isSentenceStart = (text: string, i: number): boolean => {
  * applies to every occurrence of its misspelling, matching each one's case.
  */
 export function applyDecisions(text: string, s: ReviewState): string {
-  const edits: Array<{ start: number; end: number; replacement: string }> = [];
+  return applyWithMarks(text, s).text;
+}
+
+/** Like applyDecisions, also returning where each replacement landed in the new text. */
+export function applyWithMarks(text: string, s: ReviewState): { text: string; marks: Array<{ start: number; end: number }> } {
+  const edits: Array<{ start: number; end: number; replacement: string; mark: boolean }> = [];
   s.decisions.forEach((d, i) => {
     for (const o of s.items[i].occurrences) {
       if (d.kind === "fix") {
-        edits.push({ ...o, replacement: matchCase(text.slice(o.start, o.end), d.replacement) });
+        edits.push({ ...o, replacement: matchCase(text.slice(o.start, o.end), d.replacement), mark: true });
       } else if (d.kind === "delete") {
-        edits.push(deletion(text, o.start, o.end));
+        edits.push({ ...deletion(text, o.start, o.end), mark: false });
       }
     }
   });
@@ -100,9 +105,18 @@ export function applyDecisions(text: string, s: ReviewState): string {
   for (let i = 1; i < edits.length; i++) {
     if (edits[i].end > edits[i - 1].start) edits[i].end = edits[i - 1].start;
   }
-  let out = text;
-  for (const e of edits) out = out.slice(0, e.start) + e.replacement + out.slice(e.end);
-  return out;
+  edits.reverse();
+  let out = "";
+  let cursor = 0;
+  const marks: Array<{ start: number; end: number }> = [];
+  for (const e of edits) {
+    out += text.slice(cursor, e.start);
+    if (e.mark) marks.push({ start: out.length, end: out.length + e.replacement.length });
+    out += e.replacement;
+    cursor = e.end;
+  }
+  out += text.slice(cursor);
+  return { text: out, marks };
 }
 
 /**

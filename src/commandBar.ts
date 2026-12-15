@@ -1,0 +1,217 @@
+/**
+ * The Done screen's command bar: a quiet row of keyboard hints along the
+ * bottom (fix typos, copy, download, new draft). The step you're on is
+ * highlighted: fixing typos, then exporting, then starting a new draft.
+ */
+
+export type Command =
+  | "autofix"
+  | "review"
+  | "copy"
+  | "download"
+  | "format"
+  | "new"
+  | "copy-new"
+  | "download-new"
+  | "discard"
+  | "stay";
+
+export type Stage = "fix" | "export" | "new";
+
+/** One change auto-fix would make, shown in the hover preview. */
+export interface AutoFixItem {
+  key: string;
+  from: string;
+  to: string;
+  count: number;
+  included: boolean;
+}
+
+export interface TypoCounts {
+  /** True until the dictionary has loaded. */
+  loading: boolean;
+  total: number;
+  /** How many auto-fix would change. */
+  auto: number;
+}
+
+export const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+const KEY_NAMES: Record<string, [mac: string, other: string]> = {
+  mod: ["⌘", "Ctrl+"],
+  alt: ["⌥", "Alt+"],
+  shift: ["⇧", "Shift+"],
+  Enter: ["↵", "Enter"],
+};
+
+/** "mod shift S" -> "⌘⇧S" on a Mac, "Ctrl+Shift+S" elsewhere. */
+export function keyLabel(keys: string): string {
+  return keys
+    .split(" ")
+    .map((k) => {
+      const name = KEY_NAMES[k];
+      if (!name) return k;
+      // A trailing Enter on its own reads better as a word off the Mac.
+      return isMac ? name[0] : name[1];
+    })
+    .join("");
+}
+
+/** True for ⌘ on a Mac and Ctrl elsewhere (either is accepted, for external keyboards). */
+export function isMod(e: KeyboardEvent): boolean {
+  return e.metaKey || e.ctrlKey;
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
+
+export class CommandBar {
+  readonly root = $("#command-bar");
+  private readonly msg = $("#export-msg");
+  private readonly actions = $("#bar-actions");
+  private readonly confirmRow = $("#bar-confirm");
+  private _confirming = false;
+
+  private previewTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(run: (cmd: Command) => void, onToggleFix: (key: string, included: boolean) => void) {
+    this.root.querySelectorAll<HTMLElement>("kbd[data-keys]").forEach((k) => {
+      k.textContent = keyLabel(k.dataset.keys!);
+    });
+    // Keep focus (and the caret) in the draft when a command is clicked.
+    this.root.addEventListener("mousedown", (e) => {
+      if ((e.target as HTMLElement).closest(".cmd")) e.preventDefault();
+    });
+    this.root.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-cmd]");
+      if (btn) run(btn.dataset.cmd as Command);
+    });
+
+    // Hover (or focus) Auto-fix to skim what it will change, and untick mistakes.
+    const wrap = $("#autofix-wrap");
+    const preview = $("#fix-preview");
+    const showPreview = () => {
+      clearTimeout(this.previewTimer);
+      if ($("#fix-list").children.length) preview.hidden = false;
+    };
+    const hidePreview = (delay: number) => {
+      clearTimeout(this.previewTimer);
+      this.previewTimer = setTimeout(() => {
+        if (!wrap.matches(":hover") && !wrap.contains(document.activeElement)) preview.hidden = true;
+      }, delay);
+    };
+    wrap.addEventListener("mouseenter", showPreview);
+    wrap.addEventListener("mouseleave", () => hidePreview(250));
+    wrap.addEventListener("focusin", showPreview);
+    wrap.addEventListener("focusout", () => hidePreview(0));
+    wrap.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !preview.hidden) {
+        e.stopPropagation();
+        preview.hidden = true;
+      }
+    });
+    $("#fix-list").addEventListener("change", (e) => {
+      const box = e.target as HTMLInputElement;
+      if (box.dataset.key) onToggleFix(box.dataset.key, box.checked);
+    });
+  }
+
+  /** The changes auto-fix would make, each with a checkbox to leave it out. */
+  setAutoFixes(items: AutoFixItem[]): void {
+    const list = $("#fix-list");
+    // Rebuilding while someone is ticking boxes would lose their place: update in place when the words match.
+    const same =
+      list.children.length === items.length &&
+      items.every((it, i) => (list.children[i] as HTMLElement).dataset.key === it.key);
+    if (same) {
+      items.forEach((it, i) => {
+        const li = list.children[i] as HTMLElement;
+        li.classList.toggle("excluded", !it.included);
+        li.querySelector("input")!.checked = it.included;
+      });
+    } else {
+      list.replaceChildren(
+        ...items.map((it) => {
+          const li = document.createElement("li");
+          li.dataset.key = it.key;
+          li.classList.toggle("excluded", !it.included);
+          const label = document.createElement("label");
+          label.className = "fix-row";
+          const box = document.createElement("input");
+          box.type = "checkbox";
+          box.checked = it.included;
+          box.dataset.key = it.key;
+          const from = Object.assign(document.createElement("span"), { className: "fix-from", textContent: it.from });
+          const to = Object.assign(document.createElement("span"), { className: "fix-to", textContent: it.to });
+          label.append(box, from, " → ", to);
+          if (it.count > 1) label.append(Object.assign(document.createElement("span"), { className: "fix-count", textContent: `×${it.count}` }));
+          li.append(label);
+          return li;
+        }),
+      );
+    }
+    if (!items.length) $("#fix-preview").hidden = true;
+  }
+
+  get confirming(): boolean {
+    return this._confirming;
+  }
+
+  setConfirming(on: boolean): void {
+    this._confirming = on;
+    this.actions.hidden = on;
+    this.confirmRow.hidden = !on;
+    this.root.classList.toggle("asking", on);
+    if (on) this.message("");
+  }
+
+  setTypos(t: TypoCounts): void {
+    const auto = $("#autofix-wrap");
+    const review = $<HTMLButtonElement>('[data-cmd="review"]', this.root);
+    const note = $("#typos-note");
+    // Stays visible with 0 while the preview lists unticked words, so they can be ticked again.
+    auto.hidden = t.loading || $("#fix-list").children.length === 0;
+    review.hidden = t.loading || t.total === 0;
+    $("#n-auto").textContent = String(t.auto);
+    $("#n-review").textContent = String(t.total);
+    note.hidden = !t.loading && t.total > 0;
+    note.textContent = t.loading ? "Checking spelling…" : "No typos";
+  }
+
+  setFormat(format: "md" | "txt"): void {
+    $("#fmt-current").textContent = `.${format}`;
+    const other = format === "md" ? "txt" : "md";
+    const btn = $("#fmt-other");
+    btn.textContent = `.${other}`;
+    btn.title = `Download as .${other} instead`;
+  }
+
+  /** Highlight the step you're on: fix typos (auto-fix first), then export, then start again. */
+  setStage(stage: Stage, typos: TypoCounts): void {
+    this.root.dataset.stage = stage;
+    const lead =
+      stage === "fix" ? [typos.auto > 0 ? "autofix" : "review"] : stage === "export" ? ["copy", "download"] : ["new"];
+    this.root.querySelectorAll<HTMLElement>("#bar-actions [data-cmd]").forEach((b) => {
+      b.classList.toggle("lead", lead.includes(b.dataset.cmd!));
+    });
+  }
+
+  message(content: string | Node, kind: "" | "ok" | "error" = ""): void {
+    this.msg.className = `bar-msg ${kind}`;
+    this.msg.replaceChildren(content);
+  }
+
+  /** Build a message from text and key hints: ["Fixed 3 ✓ ", { keys: "mod Z" }, " Undo"]. */
+  static compose(parts: Array<string | { keys: string }>): DocumentFragment {
+    const f = document.createDocumentFragment();
+    for (const p of parts) {
+      if (typeof p === "string") f.append(p);
+      else {
+        const k = document.createElement("kbd");
+        k.className = "key";
+        k.textContent = keyLabel(p.keys);
+        f.append(k);
+      }
+    }
+    return f;
+  }
+}

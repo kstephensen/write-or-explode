@@ -10,6 +10,7 @@ import {
   startReview,
   describeTally,
   tally,
+  applyWithMarks,
 } from "../src/review/model";
 
 const text = "Teh cat saw teh dog. A brwon fox. TEH END";
@@ -93,5 +94,12 @@ describe("review model", () => {
   it("describes the tally without zeros", () => {
     expect(describeTally({ fixed: 3, deleted: 1, kept: 0, added: 2 })).toBe("3 fixed · 1 deleted · 2 added to dictionary");
     expect(describeTally({ fixed: 0, deleted: 0, kept: 0, added: 0 })).toBe("");
+  });
+
+  it("reports where each fix landed in the new text", () => {
+    let s = decide(startReview(items), { kind: "fix", replacement: "the" });
+    s = decide(s, { kind: "fix", replacement: "brown" });
+    const { text: out, marks } = applyWithMarks(text, s);
+    expect(marks.map((m) => out.slice(m.start, m.end))).toEqual(["The", "the", "brown", "THE"]);
   });
 });

@@ -1,7 +1,7 @@
 import nspell from "nspell";
 import { findWords } from "./tokens";
 import { isCommon } from "./common";
-import { rankSuggestions, typoDistance } from "./rank";
+import { confidentFix, rankSuggestions, typoDistance } from "./rank";
 
 export interface Occurrence {
   start: number;
@@ -25,6 +25,8 @@ export interface Checker {
   suggest(word: string): string[];
   add(word: string): void;
   remove(word: string): void;
+  /** The fix to apply without asking, or null when it should be reviewed. */
+  autoFix(typo: Typo): string | null;
   /** Misspellings in `text`, in order of first appearance. */
   findTypos(text: string): Typo[];
 }
@@ -85,6 +87,9 @@ export function createChecker(aff: string, dic: string, personal: string[] = [])
     remove(word) {
       spell.remove(word);
       cache.clear();
+    },
+    autoFix(typo) {
+      return confidentFix(typo.word, typo.suggestions ?? this.suggest(typo.word));
     },
     findTypos(text) {
       const groups = new Map<string, Typo>();

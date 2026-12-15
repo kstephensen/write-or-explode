@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { findWords, sentenceAround } from "../src/spell/tokens";
-import { adjacentKeys, matchCase, rankSuggestions, splitCandidates, typoDistance } from "../src/spell/rank";
+import { adjacentKeys, confidentFix, matchCase, rankSuggestions, splitCandidates, typoDistance } from "../src/spell/rank";
 import { createChecker } from "../src/spell/checker";
 
 const dir = `${process.cwd()}/node_modules/dictionary-en/`;
@@ -128,5 +128,28 @@ describe("checker", () => {
 
   it("doesn't flag ordinary single letters on their own", () => {
     expect(checker.findTypos("Plan B and option C are fine, i think")).toEqual([]);
+  });
+
+  it("auto-fixes only clear one-slip typos", () => {
+    const auto = (w: string) => confidentFix(w, checker.suggest(w));
+    const sure: Record<string, string> = {
+      teh: "the", brwon: "brown", realy: "really", becuase: "because", recieve: "receive", thier: "their",
+      tge: "the", abuot: "about", adn: "and", taht: "that", siad: "said", dont: "don't", alot: "a lot",
+      wont: "won't", goign: "going", somthing: "something", whcih: "which", peopel: "people", cuold: "could",
+      woudl: "would", wrok: "work", knwo: "know", yuo: "you", andthe: "and the", untill: "until",
+    };
+    for (const [typo, fix] of Object.entries(sure)) expect(auto(typo), typo).toBe(fix);
+    // Capitalised at the start of a sentence: same answer (case is matched when applied).
+    expect(auto("Teh")).toBe("the");
+    expect(auto("Thier")).toBe("their");
+    // Ambiguous, unusual or far-off: left for the review.
+    for (const typo of ["wierd", "evry", "jumpd", "waht", "wiht", "tiem", "thnk", "definately", "Kasen", "Zorblax"]) {
+      expect(auto(typo), typo).toBeNull();
+    }
+  });
+
+  it("doesn't split into junk fragments", () => {
+    expect(checker.suggest("taht")).not.toContain("ta ht");
+    expect(checker.suggest("cuold")).not.toContain("cu old");
   });
 });

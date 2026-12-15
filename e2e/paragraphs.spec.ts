@@ -67,13 +67,13 @@ test.describe("paragraph spacing", () => {
     expect(text.split("\n")).toHaveLength(2);
     expect(await gapBetweenParagraphs(final)).toBeGreaterThan(10);
 
-    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download .md" }).click()]);
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.locator('[data-cmd="download"]').click()]);
     const [p1, p2] = text.split("\n");
     expect(await readFile((await dl.path())!, "utf8")).toBe(`# Paras\n\n${p1}\n\n${p2.trimEnd()}\n`);
 
     if (browserName === "chromium") {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-      await page.getByRole("button", { name: "Copy to clipboard" }).click();
+      await page.locator('[data-cmd="copy"]').click();
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
     }
   });

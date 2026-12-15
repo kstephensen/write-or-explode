@@ -172,6 +172,29 @@ export function normalize(root: HTMLElement): void {
   if (caret !== null) setCaret(root, caret);
 }
 
+/** A DOM Range over text-model offsets [start, end) in a canonical editor, or null. */
+export function rangeFor(root: HTMLElement, start: number, end: number): Range | null {
+  const point = (offset: number): [Node, number] | null => {
+    let remaining = offset;
+    for (const p of paragraphs(root)) {
+      const len = paragraphText(p).length;
+      if (remaining <= len) {
+        const t = p.firstChild;
+        return t && t.nodeType === Node.TEXT_NODE ? [t, remaining] : [p, 0];
+      }
+      remaining -= len + 1;
+    }
+    return null;
+  };
+  const a = point(start);
+  const b = point(end);
+  if (!a || !b) return null;
+  const r = document.createRange();
+  r.setStart(a[0], a[1]);
+  r.setEnd(b[0], b[1]);
+  return r;
+}
+
 /** Viewport rectangle of the caret, or null if there is no caret in `root`. */
 export function caretRect(root: HTMLElement): DOMRect | null {
   const sel = root.ownerDocument.getSelection();

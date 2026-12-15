@@ -108,21 +108,7 @@
           <img class="defused" src="./src/assets/defused.png" width="41" height="45" alt="" title="Defused." />
           <h2 class="done">Done.</h2>
           <p id="complete-summary" class="complete-summary"></p>
-          <button id="btn-typos" type="button" class="btn btn-typos" disabled>
-            <span id="btn-typos-label">Checking spelling…</span> <kbd id="btn-typos-key" class="key">⌥S</kbd>
-          </button>
         </header>
-
-        <div class="export-bar">
-          <div class="actions export-actions">
-            <button id="btn-copy" type="button" class="btn btn-primary">Copy to clipboard</button>
-            <button id="btn-download-md" type="button" class="btn">Download .md</button>
-            <button id="btn-download-txt" type="button" class="btn btn-quiet">.txt</button>
-            <span class="spacer"></span>
-            <button id="btn-another" type="button" class="btn btn-quiet">Write another</button>
-          </div>
-          <p id="export-msg" class="export-msg" role="status" aria-live="polite"></p>
-        </div>
 
         <p id="complete-title" class="complete-title" hidden></p>
         <div
@@ -136,6 +122,39 @@
           translate="no"
         ></div>
       </div>
+
+      <footer id="command-bar" class="command-bar" aria-label="Draft actions" data-stage="export">
+        <div class="bar-inner">
+          <p id="export-msg" class="bar-msg" role="status" aria-live="polite"></p>
+          <div id="bar-actions" class="bar-row">
+            <span id="cmd-typos" class="cmd-group">
+              <span id="autofix-wrap" class="autofix-wrap" hidden>
+                <button type="button" class="cmd" data-cmd="autofix" aria-describedby="fix-preview"><kbd class="key" data-keys="alt shift S"></kbd> Auto-fix <span id="n-auto" class="cmd-n"></span></button>
+                <span id="fix-preview" class="fix-preview" role="group" aria-label="Words auto-fix will change" hidden>
+                  <span class="fix-head">Auto-fix will change:</span>
+                  <ul id="fix-list" class="fix-list"></ul>
+                  <span class="fix-foot">Untick a word to leave it for Review.</span>
+                </span>
+              </span>
+              <button type="button" class="cmd" data-cmd="review" hidden><kbd class="key" data-keys="alt S"></kbd> Review <span id="n-review" class="cmd-n"></span></button>
+              <span id="typos-note" class="cmd-note">Checking spelling…</span>
+            </span>
+            <button type="button" class="cmd" data-cmd="copy"><kbd class="key" data-keys="mod C"></kbd> Copy all</button>
+            <span class="cmd-group">
+              <button type="button" class="cmd" data-cmd="download"><kbd class="key" data-keys="mod S"></kbd> Download <span id="fmt-current">.md</span></button>
+              <button type="button" class="cmd cmd-small" data-cmd="format" id="fmt-other" title="Download as .txt instead">.txt</button>
+            </span>
+            <button type="button" class="cmd" data-cmd="new"><kbd class="key" data-keys="mod Enter"></kbd> New draft</button>
+          </div>
+          <div id="bar-confirm" class="bar-row" hidden>
+            <span class="bar-q">Not exported yet.</span>
+            <button type="button" class="cmd" data-cmd="copy-new"><kbd class="key" data-keys="mod C"></kbd> Copy, then start new</button>
+            <button type="button" class="cmd" data-cmd="download-new"><kbd class="key" data-keys="mod S"></kbd> Download, then start new</button>
+            <button type="button" class="cmd cmd-danger" data-cmd="discard"><kbd class="key" data-keys="Enter"></kbd> Discard and start new</button>
+            <button type="button" class="cmd" data-cmd="stay"><kbd class="key" data-keys="Esc"></kbd> Keep editing</button>
+          </div>
+        </div>
+      </footer>
     </section>
 
     <section id="review" class="review" role="dialog" aria-modal="true" aria-labelledby="review-heading" tabindex="-1" hidden>

@@ -16,7 +16,9 @@ export const COMMON_WORDS = new Set(
   their them then there there's these they thing things think this those though thought three through time
   to today together too took toward two under until up upon us use used very want was way we well went were
   what when where which while who whole why will with within without word words work world would write
-  writing year years yet you your yourself`.split(/\s+/),
+  writing year years yet you your yourself
+  lot won't wouldn't couldn't shouldn't i'd i'll i've you're they're we're let's okay maybe actually probably
+  anyone everyone everything else enough sure kind sort being getting going trying`.split(/\s+/),
 );
 
 export const isCommon = (w: string): boolean => COMMON_WORDS.has(w.toLowerCase());

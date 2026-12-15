@@ -1,0 +1,150 @@
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+import { cmd, expectText } from "./helpers";
+
+/** Open on the Done screen with a finished draft (real clock: the dictionary loads on a timer). */
+async function openWithDraft(page: Page, text: string): Promise<void> {
+  await page.addInitScript((t) => {
+    if (!sessionStorage.getItem("seeded")) {
+      localStorage.clear();
+      localStorage.setItem(
+        "woe.completedDraft",
+        JSON.stringify({ text: t, title: "", completedAt: "2026-12-14T10:00:00.000Z", elapsedMs: 60_000 }),
+      );
+      sessionStorage.setItem("seeded", "1");
+    }
+  }, text);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Done." })).toBeVisible();
+}
+
+const CLEAN = "The fog came off the water like smoke.\nWe walked to the harbor.";
+const TYPOS = "Teh fog came off teh water. Kasen saw a wierd brwon boat.";
+const msg = (page: Page) => page.locator("#export-msg");
+const lead = (page: Page) => page.locator("#bar-actions .cmd.lead");
+
+test("the caret starts in the draft, and the bar shows the next step", async ({ page }) => {
+  await openWithDraft(page, CLEAN);
+  await expect(page.locator("#final")).toBeFocused();
+  await expect(page.locator("#typos-note")).toHaveText("No typos");
+  await expect(lead(page)).toHaveText([/Copy all/, /Download/]); // export is next
+  await cmd(page, "copy").click();
+  await expect(lead(page)).toHaveText([/New draft/]); // then a new draft
+  await page.locator("#final").press("End");
+  await page.keyboard.type(" More.");
+  await expect(lead(page)).toHaveText([/Copy all/, /Download/]); // edited: unexported again
+});
+
+test("Cmd/Ctrl+S downloads in the chosen format, and the format is remembered", async ({ page }) => {
+  await openWithDraft(page, CLEAN);
+  let dl = page.waitForEvent("download");
+  await page.keyboard.press("ControlOrMeta+s");
+  expect((await dl).suggestedFilename()).toMatch(/\.md$/);
+  await expect(msg(page)).toContainText("Downloaded");
+
+  await cmd(page, "format").click();
+  await expect(page.locator("#fmt-current")).toHaveText(".txt");
+  dl = page.waitForEvent("download");
+  await page.keyboard.press("ControlOrMeta+s");
+  const file = await dl;
+  expect(file.suggestedFilename()).toMatch(/\.txt$/);
+  expect(await readFile((await file.path())!, "utf8")).toContain("We walked to the harbor.");
+  await page.reload();
+  await expect(page.locator("#fmt-current")).toHaveText(".txt");
+});
+
+test("Cmd/Ctrl+C with nothing selected copies the whole draft", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "chromium", "clipboard read permission is Chromium-only in Playwright");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openWithDraft(page, CLEAN);
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect(msg(page)).toHaveText("Copied ✓");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(CLEAN);
+
+  // With a selection, it's an ordinary copy.
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await page.locator("#final").press("Home");
+  await page.keyboard.press("Shift+End");
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("We walked to the harbor.");
+});
+
+test("Cmd/Ctrl+Enter asks first when unexported: Esc keeps editing, Enter discards", async ({ page }) => {
+  await openWithDraft(page, CLEAN);
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.locator("#bar-confirm")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#bar-confirm")).toBeHidden();
+  await expectText(page.locator("#final"), CLEAN); // Enter didn't leak into the draft
+
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+});
+
+test("from the confirm row, Cmd/Ctrl+S downloads then starts a new draft", async ({ page }) => {
+  await openWithDraft(page, CLEAN);
+  await page.keyboard.press("ControlOrMeta+Enter");
+  const dl = page.waitForEvent("download");
+  await page.keyboard.press("ControlOrMeta+s");
+  await dl;
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+});
+
+test("typing while it asks just keeps editing", async ({ page }) => {
+  await openWithDraft(page, CLEAN);
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.locator("#bar-confirm")).toBeVisible();
+  await page.keyboard.type("x");
+  await expect(page.locator("#bar-confirm")).toBeHidden();
+  await expect(page.locator("#final")).toContainText("x");
+});
+
+test("Cmd/Ctrl+Enter after exporting goes straight to a new draft", async ({ page }) => {
+  await openWithDraft(page, CLEAN);
+  const dl = page.waitForEvent("download");
+  await page.keyboard.press("ControlOrMeta+s");
+  await dl;
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+});
+
+test("auto-fix changes only clear typos, and Cmd/Ctrl+Z undoes it", async ({ page }) => {
+  await openWithDraft(page, TYPOS);
+  await expect(page.locator("#n-auto")).toHaveText("2"); // teh (×2) and brwon
+  await expect(page.locator("#n-review")).toHaveText("4"); // plus Kasen and wierd
+  await expect(lead(page)).toHaveText([/Auto-fix/]);
+
+  await page.keyboard.press("Alt+Shift+KeyS");
+  await expectText(page.locator("#final"), "The fog came off the water. Kasen saw a wierd brown boat.");
+  await expect(msg(page)).toContainText("Fixed 2 typos ✓");
+  await expect(msg(page)).toContainText("2 to look at");
+  await expect(page.locator("#n-review")).toHaveText("2");
+  await expect(lead(page)).toHaveText([/Review/]);
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectText(page.locator("#final"), TYPOS);
+  await expect(msg(page)).toHaveText("Auto-fix undone.");
+});
+
+test("hovering Auto-fix previews the changes, and unticked words are left alone", async ({ page }) => {
+  await openWithDraft(page, TYPOS);
+  await cmd(page, "autofix").hover();
+  const rows = page.locator("#fix-list li");
+  await expect(page.locator("#fix-preview")).toBeVisible();
+  await expect(rows).toHaveText([/Teh\s*→\s*The\s*×2/, /brwon\s*→\s*brown/]);
+
+  await rows.filter({ hasText: "brwon" }).locator("input").uncheck();
+  await expect(page.locator("#n-auto")).toHaveText("1");
+  await cmd(page, "autofix").click();
+  await expectText(page.locator("#final"), "The fog came off the water. Kasen saw a wierd brwon boat.");
+});
+
+test("typing after an auto-fix drops the undo offer", async ({ page }) => {
+  await openWithDraft(page, TYPOS);
+  await expect(page.locator("#n-auto")).toHaveText("2");
+  await page.keyboard.press("Alt+Shift+KeyS");
+  await expect(msg(page)).toContainText("Undo");
+  await page.keyboard.type("!");
+  await expect(msg(page)).toHaveText("");
+});

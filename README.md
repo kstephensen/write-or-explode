@@ -16,11 +16,15 @@ Write or Explode separates drafting from editing, and it only does the drafting.
 2. **Write:** a dark, full-screen page. The clock starts with your first keystroke. Press Enter for a new paragraph, and each paragraph gets a small gap after it, like "space after paragraph" in Word or Docs. The line you're typing stays at a steady height on screen.
 3. **Warning:** after 40% of the grace period with no typing, the text fades toward red. Typing again restores it instantly.
 4. **Lose:** when the grace period runs out, the draft blows up in a short 8-bit explosion (skipped if your system asks for reduced motion) and is deleted. It's held only in memory and can't be recovered. You'll see *Gone. Start again.*
-5. **Win:** at the goal the timer stops, editing unlocks, and you can fix typos and export:
-   - **Fix typos** (⌥S / Alt+S): a keyboard-first review, one misspelling at a time (see below)
-   - **Copy to clipboard**: the exact draft as plain text
-   - **Download**: `YYYY-MM-DD-<title-slug or "draft">.md` (title as an H1), or `.txt`. Paragraphs are separated by a blank line.
-   - **Write another**: back to setup with a blank prompt. It asks first if the draft hasn't been exported.
+5. **Win:** at the goal the timer stops and the draft opens for editing, with the caret already in it. A quiet bar along the bottom has the next steps. Each one has a shortcut that works while you type, and the step you're on is highlighted (fix typos, then export, then a new draft):
+
+   | Shortcut (Mac / other) | Action |
+   |---|---|
+   | `⌥⇧S` / `Alt+Shift+S` | **Auto-fix**: fix the clear one-slip typos at once (see below) |
+   | `⌥S` / `Alt+S` | **Review**: go through typos one at a time |
+   | `⌘C` / `Ctrl+C` with nothing selected | **Copy all**: the exact draft as plain text (with a selection, it copies just that) |
+   | `⌘S` / `Ctrl+S` | **Download**: `YYYY-MM-DD-<title-slug or "draft">.md` (title as an H1), or `.txt` (toggle next to it, remembered). Paragraphs are separated by a blank line. |
+   | `⌘↵` / `Ctrl+Enter` | **New draft**: back to setup with a blank prompt. If the draft isn't exported yet, the bar asks first: copy or download then start new, `↵` discard, or `Esc` keep editing. |
 
 **Hardcore mode** (on by default) blocks everything that deletes text or moves back through it until the goal is reached:
 - Backspace and Delete with any modifier
@@ -33,9 +37,13 @@ Write or Explode separates drafting from editing, and it only does the drafting.
 
 As a backstop, the text must always start with the last accepted text, so even a non-cancelable IME edit gets reverted.
 
-**Safety net:** a draft in progress is never saved anywhere, because the risk of losing it is the point. A *completed* draft is saved to `localStorage` until you export or dismiss it, so a refresh or an accidental close doesn't lose it.
+**Safety net:** a draft in progress is never saved anywhere, because the risk of losing it is the point. A *completed* draft is saved to `localStorage` until you export or discard it, so a refresh or an accidental close doesn't lose it.
 
-**Fixing typos:** with no backspace, typos pile up. *Fix typos* walks through them one at a time, each shown in its sentence with up to three suggestions:
+**Fixing typos:** with no backspace, typos pile up.
+
+*Auto-fix* changes only typos where the best suggestion is one typing slip away and clearly ahead of the next. So *teh*, *brwon* and *kindo f* get fixed, while names, rare words and toss-ups such as *wierd* (weird or wired?) are left for the review. Hover over or focus Auto-fix to see a scrollable list of what it will change, and untick any you want to keep as written. Afterwards the changed words glow briefly, and `⌘Z` / `Ctrl+Z` undoes the whole batch.
+
+*Review* walks through the rest one at a time, each shown in its sentence with up to three suggestions:
 
 | Key | Action |
 |---|---|
@@ -134,6 +142,7 @@ src/icons.ts          favicons (inlined, so the build stays one file)
 src/assets/           logo (96×96, shown at 2×), defused bomb, favicons
 src/spell/            tokenizer, typo-aware ranking, nspell checker, lazy dictionary loader
 src/review/           Fix typos: review model (decisions, undo, apply) and keyboard overlay
+src/commandBar.ts     the Done screen's command bar: shortcuts, stage highlight, auto-fix preview
 src/storage.ts        localStorage helpers, completed-draft safety net, personal dictionary
 src/stats.ts          history, streak, weekly words
 src/settings.ts       defaults, limits, persistence

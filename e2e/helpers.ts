@@ -38,6 +38,9 @@ export async function start(page: Page): Promise<void> {
 
 export const editor = (page: Page) => page.locator("#editor");
 
+/** A command in the Done screen's bar: copy, download, format, new, autofix, review, discard… */
+export const cmd = (page: Page, name: string) => page.locator(`[data-cmd="${name}"]`);
+
 export function words(n: number): string {
   return Array.from({ length: n }, (_, i) => `w${i}`).join(" ");
 }

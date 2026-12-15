@@ -4,6 +4,8 @@
  * words run together.
  */
 
+import { isCommon } from "./common";
+
 const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const POS = new Map<string, [number, number]>();
 ROWS.forEach((row, r) => [...row].forEach((ch, c) => POS.set(ch, [r, c + r * 0.5])));
@@ -24,6 +26,7 @@ const COST = {
   apostrophe: 0.3,
   space: 0.3,
   indel: 1,
+  dropped: 0.7, // the writer skipped a letter of the intended word
   caseOnly: 0.1,
 };
 
@@ -35,6 +38,11 @@ function indelCost(s: string, i: number): number {
   if (c === " ") return COST.space;
   if (s[i - 1] === c || s[i + 1] === c) return COST.doubled;
   return COST.indel;
+}
+
+function droppedCost(s: string, i: number): number {
+  const c = indelCost(s, i);
+  return c === COST.indel ? COST.dropped : c;
 }
 
 function subCost(a: string, b: string): number {
@@ -55,7 +63,7 @@ export function typoDistance(typed: string, candidate: string): number {
     for (let j = 1; j <= b.length; j++) {
       let v = Math.min(
         d[i - 1][j] + indelCost(a, i - 1), // typed an extra character
-        d[i][j - 1] + indelCost(b, j - 1), // dropped a character
+        d[i][j - 1] + droppedCost(b, j - 1), // dropped a character
         d[i - 1][j - 1] + subCost(a[i - 1], b[j - 1]),
       );
       if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] && a[i - 1] !== a[i - 2]) {
@@ -93,10 +101,20 @@ export function splitCandidates(word: string, isWord: (w: string) => boolean): s
   for (let i = 1; i < word.length; i++) {
     const a = word.slice(0, i);
     const b = word.slice(i);
-    const ok = (s: string) => (s.length > 1 || /^[aI]$/i.test(s)) && isWord(s);
+    // Short fragments like "ta" or "cu" are technically words; only allow common ones.
+    const ok = (s: string) => (s.length > 1 || /^[aI]$/i.test(s)) && isWord(s) && (isCommon(s) || s.length >= 4);
     if (ok(a) && ok(b)) out.push(`${a} ${b}`);
   }
   return out;
+}
+
+/**
+ * How unlikely `suggestion` is as the intended word for `typed`: the typo
+ * distance, plus small penalties for a change of case and for rare words.
+ */
+export function suggestionScore(typed: string, suggestion: string): number {
+  const rare = suggestion.split(" ").filter((w) => !isCommon(w)).length * 0.15;
+  return typoDistance(typed.toLowerCase(), suggestion.toLowerCase()) + caseCost(typed, suggestion) + rare;
 }
 
 /**
@@ -117,12 +135,27 @@ export function rankSuggestions(
   for (const c of edits1(word)) if (isWord(c)) push(c);
   dictionarySuggestions.forEach(push);
   splitCandidates(word, isWord).forEach(push);
-  const typed = word.toLowerCase();
-  return [...order.keys()]
-    .map((s) => ({ s, cost: typoDistance(typed, s.toLowerCase()) + caseCost(word, s), i: order.get(s)! }))
-    .sort((x, y) => x.cost - y.cost || x.i - y.i)
+  const ranked = [...order.keys()]
+    .map((s) => ({ s, cost: suggestionScore(word, s), i: order.get(s)! }))
+    .sort((x, y) => x.cost - y.cost || x.i - y.i);
+  // "the" and "The" are one choice (case is matched when applied): keep the best-scored.
+  const seen = new Set<string>();
+  return ranked
+    .filter((x) => !seen.has(x.s.toLowerCase()) && seen.add(x.s.toLowerCase()))
     .slice(0, n)
     .map((x) => x.s);
+}
+
+/**
+ * The fix to apply without asking, or null. Only when the best suggestion
+ * is a single typing slip away and clearly ahead of the runner-up, so names
+ * and unusual words are left for the review.
+ */
+export function confidentFix(typed: string, suggestions: string[]): string | null {
+  const [best, next] = suggestions.map((s) => suggestionScore(typed, s));
+  if (best === undefined || best > 0.7) return null;
+  if (next !== undefined && next - best < 0.25) return null;
+  return suggestions[0];
 }
 
 /** Give `replacement` the capitalisation of `original` (Teh -> The, TEH -> THE). */

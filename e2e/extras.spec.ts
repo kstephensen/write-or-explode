@@ -39,8 +39,8 @@ test("stats show streak and words this week after a session", async ({ page }) =
   await expect(page.locator("#stats")).toBeHidden();
   await start(page);
   await editor(page).pressSequentially(words(50));
-  await page.locator("#btn-download-md").click();
-  await page.getByRole("button", { name: "Write another" }).click();
+  await page.locator('[data-cmd="download"]').click();
+  await page.locator('[data-cmd="new"]').click();
   await expect(page.locator("#stats")).toHaveText("1 day streak · 50 words this week");
 });
 
