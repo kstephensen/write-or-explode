@@ -22,6 +22,8 @@ const APP_FOLDER_KEY = "woe.driveAppFolder";
 /** Marks the folder this app made, so it's found again even if renamed or moved. */
 const APP_PROPERTY = { key: "woe", value: "drafts" };
 const RATE_LIMIT_REASONS = new Set(["rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded"]);
+/** A 403 about the whole account, not the folder: another folder wouldn't help. */
+const QUOTA_REASON = "storageQuotaExceeded";
 
 type FetchFn = typeof fetch;
 
@@ -97,17 +99,20 @@ async function api<T>(fetchFn: FetchFn, token: string, url: string, init: Reques
     } catch {
       /* not JSON */
     }
+    if (res.status === 403 && reason === QUOTA_REASON) {
+      throw new DriveError("Your Google Drive is full, so it wasn’t saved. Your draft is still here.", res.status, reason);
+    }
     const status = res.status === 403 && reason && RATE_LIMIT_REASONS.has(reason) ? 429 : res.status;
     throw new DriveError(describeError(status), res.status, reason);
   }
   return (await res.json()) as T;
 }
 
-/** 404, or a 403 that isn't a rate limit: this folder can't take the file. */
+/** 404, or a 403 that isn't a rate limit or a full Drive: this folder can't take the file. */
 function folderRefused(e: unknown): boolean {
   if (!(e instanceof DriveError)) return false;
   if (e.status === 404) return true;
-  return e.status === 403 && !(e.reason && RATE_LIMIT_REASONS.has(e.reason));
+  return e.status === 403 && !(e.reason && (RATE_LIMIT_REASONS.has(e.reason) || e.reason === QUOTA_REASON));
 }
 
 export function multipartBody(metadata: object, content: string, mimeType: string, boundary: string): string {

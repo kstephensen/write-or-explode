@@ -217,6 +217,7 @@ describe("saveToDrive", () => {
 
   for (const [label, reply, status] of [
     ["a rate-limit 403", err(403, "userRateLimitExceeded"), 403],
+    ["a full Drive (403 storageQuotaExceeded)", err(403, "storageQuotaExceeded"), 403],
     ["a 401", err(401), 401],
     ["a 500", err(500), 500],
     ["a network failure", "network" as const, undefined],
@@ -229,6 +230,12 @@ describe("saveToDrive", () => {
       expect(loadChosenFolder()).toEqual({ id: "PICKED", name: "Essays" });
     });
   }
+
+  it("says plainly when Drive is full", async () => {
+    saveChosenFolder({ id: "PICKED", name: "Essays" });
+    const { fn } = mockFetch([err(403, "storageQuotaExceeded")]);
+    await expect(saveToDrive("tok", FILE, fn)).rejects.toThrow(/Google Drive is full/);
+  });
 });
 
 describe("safeDriveLink", () => {
