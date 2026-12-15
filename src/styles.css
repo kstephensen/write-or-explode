@@ -1160,6 +1160,21 @@ body.reviewing {
   margin-left: -0.7rem;
 }
 
+/* "to <folder>": long folder names are cut short; the full name is in the tooltip. */
+.drive-folder {
+  max-width: 14rem;
+}
+
+.drive-folder #drive-folder-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmd.busy {
+  cursor: progress;
+  opacity: 0.6;
+}
+
 .cmd-n {
   font-variant-numeric: tabular-nums;
 }
@@ -1295,6 +1310,12 @@ body.reviewing {
 
 .bar-msg.error {
   color: rgb(var(--danger-rgb));
+}
+
+.bar-msg a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .bar-msg .key {

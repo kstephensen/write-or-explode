@@ -114,21 +114,24 @@ export class GoogleError extends Error {
   }
 }
 
-/** Plain words for a sign-in problem. `saveKeys` is the Save to Drive shortcut, e.g. "⌘⇧S". */
-export function describeGoogleError(kind: GoogleErrorKind, saveKeys: string): string {
+/**
+ * Plain words for a sign-in problem. `saveKeys` is the Save to Drive
+ * shortcut, e.g. "⌘⇧S"; `outcome` says what didn't happen.
+ */
+export function describeGoogleError(kind: GoogleErrorKind, saveKeys: string, outcome = "nothing was saved"): string {
   switch (kind) {
     case "load":
       return "Couldn’t reach Google. Check your connection, or download instead.";
     case "closed":
-      return "Google sign-in was closed, so nothing was saved.";
+      return `Google sign-in was closed, so ${outcome}.`;
     case "blocked":
       return `Your browser blocked the Google sign-in window. Allow pop-ups for this site, or press ${saveKeys} again.`;
     case "denied":
-      return "Drive access wasn’t allowed, so nothing was saved.";
+      return `Drive access wasn’t allowed, so ${outcome}.`;
     case "scope":
       return "Drive access wasn’t allowed. Tick the Drive box when Google asks, then try again.";
     default:
-      return "Google sign-in didn’t work, so nothing was saved. Try again.";
+      return `Google sign-in didn’t work, so ${outcome}. Try again.`;
   }
 }
 

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import prompts from "../src/prompts.json" with { type: "json" };
 import { editor, open, start, words } from "./helpers";
 

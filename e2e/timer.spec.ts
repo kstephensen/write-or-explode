@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { editor, expectText, open, start, textOf } from "./helpers";
 
 test("idle past the grace period deletes the draft", async ({ page }) => {

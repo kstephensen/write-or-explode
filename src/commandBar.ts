@@ -1,6 +1,6 @@
 /**
  * The Done screen's command bar: a quiet row of keyboard hints along the
- * bottom (fix typos, copy, download, new draft). The step you're on is
+ * bottom (fix typos, copy, download, save to Drive, new draft). The step you're on is
  * highlighted: fixing typos, then exporting, then starting a new draft.
  */
 
@@ -14,7 +14,10 @@ export type Command =
   | "copy-new"
   | "download-new"
   | "discard"
-  | "stay";
+  | "stay"
+  | "drive"
+  | "drive-new"
+  | "drive-folder";
 
 
 /** One change auto-fix would make, shown in the hover preview. */
@@ -24,6 +27,15 @@ export interface AutoFixItem {
   to: string;
   count: number;
   included: boolean;
+}
+
+export interface DriveState {
+  /** Drive works here (a registered origin, not file://). */
+  available: boolean;
+  /** The build has a Picker key, so a folder can be chosen. */
+  canChooseFolder: boolean;
+  folderName: string;
+  busy: boolean;
 }
 
 export interface TypoCounts {
@@ -226,6 +238,24 @@ export class CommandBar {
     note.textContent = t.loading ? "Checking spelling…" : "No typos";
   }
 
+  /** Show or hide Save to Drive and its folder, here and in the new-draft card. */
+  setDrive(d: DriveState): void {
+    $("#drive-group", this.root).hidden = !d.available;
+    $("#drive-new", this.confirmDialog).hidden = !d.available;
+    const folder = $<HTMLButtonElement>("#drive-folder", this.root);
+    folder.hidden = !d.available || !d.canChooseFolder;
+    $("#drive-folder-name", folder).textContent = d.folderName;
+    const label = `Choose a Drive folder (now: ${d.folderName})`;
+    folder.title = label;
+    folder.setAttribute("aria-label", label);
+    const save = $<HTMLButtonElement>('[data-cmd="drive"]', this.root);
+    save.setAttribute("aria-disabled", String(d.busy));
+    save.classList.toggle("busy", d.busy);
+    $("#confirm-why", this.confirmDialog).textContent = d.available
+      ? "This one hasn’t been copied, downloaded or saved to Drive yet."
+      : "This one hasn’t been copied or downloaded yet.";
+  }
+
   setFormat(format: "md" | "txt"): void {
     $("#fmt-current").textContent = `.${format}`;
     const other = format === "md" ? "txt" : "md";
@@ -239,11 +269,12 @@ export class CommandBar {
    * stay until the next action). ⌘Z still undoes an auto-fix after its
    * message has gone, until you type.
    */
-  message(content: string | Node, kind: "" | "ok" | "error" = ""): void {
+  message(content: string | Node, kind: "" | "ok" | "error" = "", opts: { sticky?: boolean } = {}): void {
     clearTimeout(this.messageTimer);
     this.msg.className = `bar-msg ${kind}`;
     this.msg.replaceChildren(content);
-    if (kind === "ok") {
+    // A message with a link stays until the next action, so there's time to click it.
+    if (kind === "ok" && !opts.sticky) {
       this.messageTimer = setTimeout(() => {
         this.msg.classList.add("fading");
         this.messageTimer = setTimeout(() => this.message(""), 400);
@@ -251,11 +282,11 @@ export class CommandBar {
     }
   }
 
-  /** Build a message from text and key hints: ["Fixed 3 ✓ ", { keys: "mod Z" }, " Undo"]. */
-  static compose(parts: Array<string | { keys: string }>): DocumentFragment {
+  /** Build a message from text, key hints and nodes: ["Fixed 3 ✓ ", { keys: "mod Z" }, " Undo"]. */
+  static compose(parts: Array<string | Node | { keys: string }>): DocumentFragment {
     const f = document.createDocumentFragment();
     for (const p of parts) {
-      if (typeof p === "string") f.append(p);
+      if (typeof p === "string" || p instanceof Node) f.append(p);
       else {
         const k = document.createElement("kbd");
         k.className = "key";
