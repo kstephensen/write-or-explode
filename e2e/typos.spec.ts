@@ -55,10 +55,9 @@ test("walks through each typo from the keyboard and applies the fixes", async ({
   await page.keyboard.type("jumped");
   await page.keyboard.press("Enter");
 
-  await expect(page.locator("#review-end")).toBeVisible();
-  await expect(page.locator("#review-tally")).toHaveText("3 fixed");
-  await page.keyboard.press("Enter");
+  // The last decision goes straight back to the draft, with a summary.
   await expect(page.locator("#review")).toBeHidden();
+  await expect(page.locator("#export-msg")).toHaveText("3 fixed.");
 
   const fixed = "The cat saw the dog.\nA brown fox jumped over it.";
   await expectText(page.locator("#final"), fixed);
@@ -81,6 +80,7 @@ test("Esc keeps the fixes made so far; Space keeps a word", async ({ page }) => 
   await expect(count(page)).toHaveText("3 of 3");
   await page.keyboard.press("Escape");
   await expect(page.locator("#review")).toBeHidden();
+  await expect(page.locator("#export-msg")).toHaveText("1 fixed · 1 kept.");
   await expectText(page.locator("#final"), "The cat saw the dog.\nA brwon fox jumpd over it.");
   await expect(typosButton(page)).toHaveText(/Fix typos · 2/);
 });
@@ -113,4 +113,16 @@ test("a clean draft says there's nothing to fix, and edits update the count", as
   await page.keyboard.press("End");
   await page.keyboard.type(" Teh end.");
   await expect(typosButton(page)).toHaveText(/Fix typos · 1/);
+});
+
+test("D deletes a stray word everywhere it appears", async ({ page }) => {
+  await openWithDraft(page, "I went to the shop. Asdf then home asdf.");
+  await expect(typosButton(page)).toHaveText(/Fix typos · 1/);
+  await page.keyboard.press("Alt+KeyS");
+  await expect(sentence(page)).toContainText("Asdf");
+  await page.keyboard.press("d");
+  await expect(page.locator("#review")).toBeHidden();
+  await expectText(page.locator("#final"), "I went to the shop. Then home.");
+  await expect(page.locator("#export-msg")).toHaveText("1 deleted.");
+  await expect(typosButton(page)).toHaveText(/No typos/);
 });

@@ -3,8 +3,10 @@
  *
  *   Enter / 1–3   accept a suggestion      ↑ ↓ Tab   move the selection
  *   E             type your own fix        Space →   keep as is
- *   A             add to my dictionary     ← ⌫       back (undo)
- *   Esc           close, keeping the fixes made so far
+ *   D             delete the word          A         add to my dictionary
+ *   ← ⌫           back (undo)              Esc       close, keeping the fixes so far
+ *
+ * After the last word it closes by itself.
  */
 import type { Checker, Typo } from "../spell/checker";
 import { matchCase } from "../spell/rank";
@@ -21,6 +23,7 @@ import {
   tally,
   type Decision,
   type ReviewState,
+  type Tally,
 } from "./model";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -28,7 +31,6 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySe
 export class ReviewView {
   private readonly root = $("#review");
   private readonly card = $("#review-card");
-  private readonly end = $("#review-end");
   private readonly choices = $("#review-choices");
   private readonly custom = $<HTMLFormElement>("#review-custom");
   private readonly input = $<HTMLInputElement>("#review-input");
@@ -42,12 +44,11 @@ export class ReviewView {
 
   constructor(
     private readonly checker: () => Checker,
-    private readonly onClose: (text: string) => void,
+    private readonly onClose: (text: string, tally: Tally) => void,
     private readonly background: HTMLElement,
   ) {
     document.addEventListener("keydown", (e) => this.onKey(e), true);
     $("#review-close").addEventListener("click", () => this.close());
-    $("#review-finish").addEventListener("click", () => this.close());
     this.root.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-action], [data-choice]");
       if (!btn) return;
@@ -81,7 +82,7 @@ export class ReviewView {
     this.background.inert = false;
     document.body.classList.remove("reviewing");
     this.restoreFocus?.focus({ preventScroll: true });
-    this.onClose(applyDecisions(this.text, this.state));
+    this.onClose(applyDecisions(this.text, this.state), tally(this.state));
   }
 
   // ---------- actions ----------
@@ -94,6 +95,9 @@ export class ReviewView {
         break;
       case "keep":
         this.commit({ kind: "keep" });
+        break;
+      case "delete":
+        this.commit({ kind: "delete" });
         break;
       case "add":
         if (item) {
@@ -124,7 +128,7 @@ export class ReviewView {
   }
 
   private commit(d: Decision): void {
-    if (isDone(this.state)) return;
+    if (!this.isOpen || isDone(this.state)) return;
     this.state = decide(this.state, d);
     this.stopEditing();
     this.render("forward");
@@ -163,7 +167,6 @@ export class ReviewView {
       e.preventDefault();
       e.stopPropagation();
     };
-    const done = isDone(this.state);
     switch (e.key) {
       case "Escape":
         handled();
@@ -172,8 +175,7 @@ export class ReviewView {
       case "Enter":
         if (onButton) return;
         handled();
-        if (done) this.close();
-        else if (this.suggestions.length) this.accept(this.selected);
+        if (this.suggestions.length) this.accept(this.selected);
         else this.act("edit");
         return;
       case "ArrowLeft":
@@ -182,7 +184,6 @@ export class ReviewView {
         this.act("back");
         return;
     }
-    if (done) return;
     switch (e.key) {
       case "1":
       case "2":
@@ -217,49 +218,47 @@ export class ReviewView {
         handled();
         this.act("add");
         return;
+      case "d":
+      case "D":
+        handled();
+        this.act("delete");
+        return;
     }
   }
 
   // ---------- rendering ----------
 
   private render(direction: "forward" | "back" | "none"): void {
+    // Past the last word: nothing more to ask, so go straight back to the draft.
+    if (isDone(this.state)) {
+      this.close();
+      return;
+    }
     const total = this.state.items.length;
     const i = currentIndex(this.state);
-    const done = isDone(this.state);
-    $("#review-fill").style.width = `${total ? (i / total) * 100 : 100}%`;
-    $("#review-count").textContent = done ? `${total} of ${total}` : `${i + 1} of ${total}`;
-    this.card.hidden = done;
-    this.end.hidden = !done;
+    $("#review-fill").style.width = `${(i / total) * 100}%`;
+    $("#review-count").textContent = `${i + 1} of ${total}`;
 
-    if (done) {
-      const t = tally(this.state);
-      const parts = [`${t.fixed} fixed`];
-      if (t.kept) parts.push(`${t.kept} kept`);
-      if (t.added) parts.push(`${t.added} added to dictionary`);
-      $("#review-tally").textContent = parts.join(" · ");
-    } else {
-      const item = currentItem(this.state)!;
-      const first = item.occurrences[0];
-      const ctx = sentenceAround(this.text, first.start, first.end);
-      const mark = document.createElement("mark");
-      mark.textContent = ctx.word;
-      $("#review-heading").replaceChildren(ctx.before, mark, ctx.after);
-      $("#review-step-num").textContent = String(i + 1);
-      const n = item.occurrences.length;
-      $("#review-repeat").textContent = n > 1 ? `Appears ${n}× — a fix changes all of them.` : "";
-      this.suggestions = this.checker().suggest(item.word);
-      this.selected = 0;
-      this.renderChoices();
-      // Warm the next one so the following step is instant.
-      const next = this.state.items[i + 1];
-      if (next) setTimeout(() => this.checker().suggest(next.word), 0);
-    }
+    const item = currentItem(this.state)!;
+    const first = item.occurrences[0];
+    const ctx = sentenceAround(this.text, first.start, first.end);
+    const mark = document.createElement("mark");
+    mark.textContent = ctx.word;
+    $("#review-heading").replaceChildren(ctx.before, mark, ctx.after);
+    $("#review-step-num").textContent = String(i + 1);
+    const n = item.occurrences.length;
+    $("#review-repeat").textContent = n > 1 ? `Appears ${n}× — a fix changes all of them.` : "";
+    this.suggestions = this.checker().suggest(item.word);
+    this.selected = 0;
+    this.renderChoices();
+    // Warm the next one so the following step is instant.
+    const next = this.state.items[i + 1];
+    if (next) setTimeout(() => this.checker().suggest(next.word), 0);
 
-    const shown = done ? this.end : this.card;
-    shown.classList.remove("enter-forward", "enter-back");
+    this.card.classList.remove("enter-forward", "enter-back");
     if (direction !== "none") {
-      void shown.offsetWidth; // restart the animation
-      shown.classList.add(direction === "forward" ? "enter-forward" : "enter-back");
+      void this.card.offsetWidth; // restart the animation
+      this.card.classList.add(direction === "forward" ? "enter-forward" : "enter-back");
     }
     if (!this.editing) this.root.focus({ preventScroll: true });
   }

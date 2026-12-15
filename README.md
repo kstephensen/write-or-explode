@@ -45,9 +45,12 @@ As a backstop, the text must always start with the last accepted text, so even a
 | `↑` `↓` `Tab` | move the highlight |
 | `E` | type your own fix |
 | `Space` or `→` | keep the word as written |
+| `D` | delete the word |
 | `A` | add the word to your dictionary (kept in `localStorage` for future drafts) |
 | `←` or `Backspace` | go back and undo the last decision |
 | `Esc` | close, keeping the fixes made so far |
+
+After the last word it goes straight back to the draft and shows what changed.
 
 A misspelling that appears several times is one step, and the fix changes every occurrence with matching capitals (*Teh* → *The*). It runs offline with no AI. It uses [nspell](https://github.com/wooorm/nspell) with the Hunspell en-US dictionary, plus one-edit candidates and a ranking that favours typing slips: swapped letters, a doubled or dropped letter, a neighbouring key, and two words run together (*andthe* → *and the*). It can't catch typos that are real words, such as *form* for *from*.
 

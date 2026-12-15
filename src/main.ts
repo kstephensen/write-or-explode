@@ -9,6 +9,7 @@ import { IdleTimer } from "./idleTimer";
 import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./fullscreen";
 import { ProgressView } from "./progress";
 import prompts from "./prompts.json";
+import { describeTally } from "./review/model";
 import { ReviewView } from "./review/view";
 import { Session } from "./session";
 import type { Checker } from "./spell/checker";
@@ -391,12 +392,14 @@ function scheduleTypoCount(): void {
 
 const review = new ReviewView(
   () => checker!,
-  (text) => {
+  (text, t) => {
     if (text !== finalText()) {
       renderText(finalEl, text);
       updateDraftText(text);
     }
     countTypos();
+    const summary = describeTally(t);
+    if (summary) setMessage(`${summary}.`, "ok");
   },
   $("#screen-complete"),
 );

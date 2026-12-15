@@ -8,6 +8,7 @@ import {
   decide,
   isDone,
   startReview,
+  describeTally,
   tally,
 } from "../src/review/model";
 
@@ -53,7 +54,7 @@ describe("review model", () => {
     let s = decide(startReview(items), { kind: "fix", replacement: "the" });
     s = decide(s, { kind: "fix", replacement: "brown" });
     expect(applyDecisions(text, s)).toBe("The cat saw the dog. A brown fox. THE END");
-    expect(tally(s)).toEqual({ fixed: 2, kept: 0, added: 0 });
+    expect(tally(s)).toEqual({ fixed: 2, deleted: 0, kept: 0, added: 0 });
   });
 
   it("handles replacements of different lengths", () => {
@@ -69,6 +70,28 @@ describe("review model", () => {
     let s = decide(startReview(items), { kind: "keep" });
     s = decide(s, { kind: "add" });
     expect(applyDecisions(text, s)).toBe(text);
-    expect(tally(s)).toEqual({ fixed: 0, kept: 1, added: 1 });
+    expect(tally(s)).toEqual({ fixed: 0, deleted: 0, kept: 1, added: 1 });
+  });
+
+  it("deletes a word with one neighbouring space", () => {
+    const del = (t: string, word: string) => {
+      const occurrences = [...t.matchAll(new RegExp(`\\b${word}\\b`, "gi"))].map((m) => ({
+        start: m.index!,
+        end: m.index! + m[0].length,
+      }));
+      return applyDecisions(t, decide(startReview([{ key: word, word, occurrences }]), { kind: "delete" }));
+    };
+    expect(del("a teh b", "teh")).toBe("a b");
+    expect(del("a teh, b", "teh")).toBe("a, b");
+    expect(del("the end teh.", "teh")).toBe("the end.");
+    expect(del("teh", "teh")).toBe("");
+    expect(del("Teh cat sat. Teh dog ran", "teh")).toBe("Cat sat. Dog ran");
+    expect(del("a teh teh b", "teh")).toBe("a b");
+    expect(del("line one\nTeh next", "teh")).toBe("line one\nNext");
+  });
+
+  it("describes the tally without zeros", () => {
+    expect(describeTally({ fixed: 3, deleted: 1, kept: 0, added: 2 })).toBe("3 fixed · 1 deleted · 2 added to dictionary");
+    expect(describeTally({ fixed: 0, deleted: 0, kept: 0, added: 0 })).toBe("");
   });
 });

@@ -60,7 +60,8 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 - [ ] **←** goes back and undoes. **2**/**3** pick other suggestions. **E** lets you type a fix and **Enter** saves it.
 - [ ] **Space** keeps a word. **A** adds it to the dictionary, and after a refresh it's no longer flagged.
 - [ ] *Teh* and *teh* are one step, and both are fixed with matching capitals.
-- [ ] The end card shows the tally, and **Enter** returns to the draft with the fixes applied. The word count and the button update.
+- [ ] **D** deletes a word everywhere it appears, without leaving a double space.
+- [ ] After the last word the review closes by itself. The draft shows the fixes, a summary such as "3 fixed · 1 deleted." appears, and the word count and the button update.
 - [ ] **Esc** midway keeps the fixes made so far.
 - [ ] It works in the built `dist/index.html` opened from disk, and on the Pi.
 

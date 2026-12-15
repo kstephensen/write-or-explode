@@ -9,7 +9,8 @@ import { matchCase } from "../spell/rank";
 export type Decision =
   | { kind: "fix"; replacement: string }
   | { kind: "keep" }
-  | { kind: "add" };
+  | { kind: "add" }
+  | { kind: "delete" };
 
 export interface ReviewState {
   items: Typo[];
@@ -45,15 +46,39 @@ export function back(s: ReviewState): { state: ReviewState; undone: Decision | n
   return { state: { ...s, decisions: s.decisions.slice(0, -1) }, undone: s.decisions[s.decisions.length - 1] };
 }
 
-export function tally(s: ReviewState): { fixed: number; kept: number; added: number } {
-  const t = { fixed: 0, kept: 0, added: 0 };
+export interface Tally {
+  fixed: number;
+  deleted: number;
+  kept: number;
+  added: number;
+}
+
+export function tally(s: ReviewState): Tally {
+  const t = { fixed: 0, deleted: 0, kept: 0, added: 0 };
   for (const d of s.decisions) {
     if (d.kind === "fix") t.fixed++;
+    else if (d.kind === "delete") t.deleted++;
     else if (d.kind === "add") t.added++;
     else t.kept++;
   }
   return t;
 }
+
+/** "3 fixed · 1 deleted · 2 kept", leaving out zeros. */
+export function describeTally(t: Tally): string {
+  const parts: string[] = [];
+  if (t.fixed) parts.push(`${t.fixed} fixed`);
+  if (t.deleted) parts.push(`${t.deleted} deleted`);
+  if (t.kept) parts.push(`${t.kept} kept`);
+  if (t.added) parts.push(`${t.added} added to dictionary`);
+  return parts.join(" · ");
+}
+
+const isSentenceStart = (text: string, i: number): boolean => {
+  let j = i - 1;
+  while (j >= 0 && text[j] === " ") j--;
+  return j < 0 || text[j] === "\n" || /[.!?]/.test(text[j]);
+};
 
 /**
  * Apply the fixes to `text` (the text the items were found in). Each fix
@@ -62,13 +87,44 @@ export function tally(s: ReviewState): { fixed: number; kept: number; added: num
 export function applyDecisions(text: string, s: ReviewState): string {
   const edits: Array<{ start: number; end: number; replacement: string }> = [];
   s.decisions.forEach((d, i) => {
-    if (d.kind !== "fix") return;
     for (const o of s.items[i].occurrences) {
-      edits.push({ ...o, replacement: matchCase(text.slice(o.start, o.end), d.replacement) });
+      if (d.kind === "fix") {
+        edits.push({ ...o, replacement: matchCase(text.slice(o.start, o.end), d.replacement) });
+      } else if (d.kind === "delete") {
+        edits.push(deletion(text, o.start, o.end));
+      }
     }
   });
   edits.sort((a, b) => b.start - a.start);
+  // Two deletions next to each other ("teh teh") can share a space: drop overlaps.
+  for (let i = 1; i < edits.length; i++) {
+    if (edits[i].end > edits[i - 1].start) edits[i].end = edits[i - 1].start;
+  }
   let out = text;
   for (const e of edits) out = out.slice(0, e.start) + e.replacement + out.slice(e.end);
   return out;
+}
+
+/**
+ * Remove a word and one space beside it, so no double space is left
+ * ("a teh b" -> "a b", "a teh, b" -> "a, b"). If the word started a sentence,
+ * the next word takes its capital ("Teh cat sat" -> "Cat sat").
+ */
+function deletion(text: string, start: number, end: number): { start: number; end: number; replacement: string } {
+  const before = text[start - 1];
+  const after = text[end];
+  let s = start;
+  let e = end;
+  if (after === " ") e++;
+  else if (before === " ") s--;
+  let replacement = "";
+  const word = text.slice(start, end);
+  if (e === end + 1 && isSentenceStart(text, start) && word[0] !== word[0].toLowerCase()) {
+    const next = text[e];
+    if (next && next !== next.toUpperCase()) {
+      replacement = next.toUpperCase();
+      e++;
+    }
+  }
+  return { start: s, end: e, replacement };
 }
