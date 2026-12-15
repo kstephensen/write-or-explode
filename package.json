@@ -7,13 +7,17 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev:api": "npm run build && npm run db:migrate:local && wrangler dev --port 8787 --infer-origin-from-routes=false",
+    "db:migrate:local": "wrangler d1 migrations apply write-or-explode --local",
+    "build": "tsc --noEmit && tsc --noEmit -p worker && vite build",
     "preview": "vite preview",
+    "types": "wrangler types",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "@types/nspell": "^2.1.6",
@@ -21,7 +25,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.3",
     "vite-plugin-singlefile": "^2.3.4",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
   },
   "engines": {
     "node": ">=22.12"
@@ -32,6 +37,7 @@
   },
   "dependencies": {
     "dictionary-en": "^4.0.0",
+    "jose": "^6.3.1",
     "nspell": "^2.1.5"
   }
 }

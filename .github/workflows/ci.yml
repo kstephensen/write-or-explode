@@ -15,8 +15,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run build # includes the TypeScript type check
-      - run: npm test
+      - run: npx wrangler types --check # worker-configuration.d.ts matches wrangler.jsonc
+      - run: npm run build # includes the TypeScript type checks (app and Worker)
+      - run: npm test # app unit tests (jsdom) and Worker tests (workerd, local D1)
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
