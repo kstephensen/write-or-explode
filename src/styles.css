@@ -384,8 +384,9 @@ textarea {
   visibility: hidden;
 }
 
-body.typing .prompt-field {
-  opacity: 0;
+/* While writing, the prompt stays as a quiet heading over the draft. */
+.screen-writing[data-phase="writing"] .prompt-field textarea {
+  color: var(--fg-faint);
 }
 
 /* The small print and the streak, full screen and account, along the bottom. */
@@ -793,10 +794,11 @@ body.typing .status {
   flex: none;
 }
 
+/* The one line hide-text shows, right where the draft's first line would be. */
 .tail {
-  margin: 30vh 0 0;
+  margin: 0;
   min-height: 1.7em;
-  font-size: calc(var(--text-size) * 1.1);
+  font-size: var(--text-size);
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: break-word;
