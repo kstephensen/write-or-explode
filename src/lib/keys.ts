@@ -2,9 +2,8 @@
  * Every key this app stores in the browser, in one place, so names can't collide and a
  * migration can't miss one.
  *
- * These names are what's on people's devices: renaming one loses whatever was saved under it,
- * unless migrateLegacyKeys() moves it. The tests spell the names out on purpose, so a rename
- * breaks them.
+ * These names are what's on people's devices: renaming one loses whatever was saved under it.
+ * The tests spell the names out on purpose, so a rename breaks them.
  */
 
 /** localStorage: kept across visits. */
@@ -32,31 +31,3 @@ export const SESSION_KEYS = {
   /** The Drive command to finish after coming back from connecting Drive (done/drive.ts). */
   driveResume: "woe.driveResume",
 } as const;
-
-/**
- * Data saved under the app's old name ("Forward"), and where it moves. `driveFolderId` goes to
- * a key nothing reads any more (Drive folders are now saved as { id, name } in
- * KEYS.driveFolder); it's kept so old data is still cleaned up the same way.
- */
-const LEGACY: ReadonlyArray<[from: string, to: string]> = [
-  ["forward.settings", KEYS.settings],
-  ["forward.completedDraft", KEYS.completedDraft],
-  ["forward.driveFolderId", "woe.driveFolderId"],
-  ["forward.history", KEYS.history],
-];
-
-/**
- * One-time move of data saved under the app's old name ("Forward") to the
- * current keys, so existing settings, drafts and history carry over.
- */
-export function migrateLegacyKeys(storage: Storage = localStorage): void {
-  try {
-    for (const [from, to] of LEGACY) {
-      const old = storage.getItem(from);
-      if (old !== null && storage.getItem(to) === null) storage.setItem(to, old);
-      storage.removeItem(from);
-    }
-  } catch {
-    /* storage unavailable */
-  }
-}
