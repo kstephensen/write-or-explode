@@ -19,8 +19,15 @@ export interface GisId {
 }
 
 declare global {
+  /** Google's `window.google`. Each module adds the parts it uses (see google.ts). */
+  interface GoogleGlobal {
+    accounts?: GoogleAccounts;
+  }
+  interface GoogleAccounts {
+    id?: GisId;
+  }
   interface Window {
-    google?: { accounts?: { id?: GisId } };
+    google?: GoogleGlobal;
   }
 }
 

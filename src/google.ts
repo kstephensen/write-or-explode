@@ -67,8 +67,16 @@ interface GooglePicker {
 }
 
 declare global {
+  /** Google's `window.google`. Each module adds the parts it uses (see gis.ts). */
+  interface GoogleGlobal {
+    accounts?: GoogleAccounts;
+    picker?: GooglePicker;
+  }
+  interface GoogleAccounts {
+    oauth2?: GoogleOAuth2;
+  }
   interface Window {
-    google?: { accounts?: { oauth2?: GoogleOAuth2 }; picker?: GooglePicker };
+    google?: GoogleGlobal;
     gapi?: { load(name: string, config: { callback: () => void; onerror?: () => void }): void };
   }
 }
@@ -84,6 +92,24 @@ const loading = new Map<string, { tag: HTMLScriptElement; done: Promise<void> }>
 export function loadScript(src: string): Promise<void> {
   const known = loading.get(src);
   if (known?.tag.isConnected) return known.done;
+  // Another module (the sign-in button in gis.ts) may be loading it already. Callers check
+  // for the loaded API before calling this, so a tag found here hasn't finished loading.
+  const other = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
+  if (other) {
+    const done = new Promise<void>((resolve, reject) => {
+      other.addEventListener("load", () => resolve(), { once: true });
+      other.addEventListener(
+        "error",
+        () => {
+          loading.delete(src);
+          reject(new GoogleError("load"));
+        },
+        { once: true },
+      );
+    });
+    loading.set(src, { tag: other, done });
+    return done;
+  }
   const s = document.createElement("script");
   const done = new Promise<void>((resolve, reject) => {
     s.src = src;
