@@ -1,12 +1,11 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { hashToken } from "../auth";
 import { USER_DATA_TABLES } from "../users";
-import { call, claims, cookiePair, count, DAY, PROD, req, signIn, signToken, T0, tokenRequests } from "./helpers";
+import { call, claims, cookiePair, count, DAY, fakeGoogleState, googleRequests, PROD, req, resetFakeGoogle, signIn, T0 } from "./helpers";
 
 beforeEach(async () => {
-  tokenRequests.length = 0;
-  await env.DB.batch([env.DB.prepare("DELETE FROM runs"), env.DB.prepare("DELETE FROM auth_sessions"), env.DB.prepare("DELETE FROM users")]);
+  resetFakeGoogle();
+  await env.DB.batch([env.DB.prepare("DELETE FROM drive_credentials"), env.DB.prepare("DELETE FROM runs"), env.DB.prepare("DELETE FROM auth_sessions"), env.DB.prepare("DELETE FROM users")]);
 });
 
 /** The account tag the API should send: SHA-256 of a fixed prefix plus the Google sub, first 16 hex. */
@@ -55,190 +54,51 @@ describe("routing", () => {
 });
 
 describe("CSRF guard", () => {
-  const post = async (url: string, opts: Parameters<typeof req>[2]) =>
-    call(req("POST", url, { body: { code: await signToken() }, ...opts }));
+  // POST /api/drive/token stands in for any state-changing request.
+  const WWW = "https://www.writeorexplode.com";
+  const post = async (url: string, opts: Parameters<typeof req>[2] = {}) => {
+    const base = new URL(url).origin;
+    return call(req("POST", url, { body: {}, cookie: await signIn(base), ...opts }));
+  };
+  const TOKEN = "/api/drive/token";
 
   it("rejects a missing or foreign Origin", async () => {
-    expect((await post(`${PROD}/api/session`, { origin: null })).status).toBe(403);
-    expect((await post(`${PROD}/api/session`, { origin: "https://evil.example" })).status).toBe(403);
-    expect((await post(`${PROD}/api/session`, { origin: "null" })).status).toBe(403);
-    expect(await (await post(`${PROD}/api/session`, { origin: "https://evil.example" })).json()).toEqual({ error: "bad_origin" });
+    expect((await post(`${PROD}${TOKEN}`, { origin: null })).status).toBe(403);
+    expect((await post(`${PROD}${TOKEN}`, { origin: "https://evil.example" })).status).toBe(403);
+    expect((await post(`${PROD}${TOKEN}`, { origin: "null" })).status).toBe(403);
+    expect(await (await post(`${PROD}${TOKEN}`, { origin: "https://evil.example" })).json()).toEqual({ error: "bad_origin" });
     expect((await call(req("DELETE", `${PROD}/api/me`, { origin: "https://evil.example" }))).status).toBe(403);
   });
 
   it("accepts the other production host", async () => {
-    expect((await post("https://www.writeorexplode.com/api/session", { origin: PROD })).status).toBe(200);
+    expect((await post(`${WWW}${TOKEN}`, { origin: PROD })).status).toBe(200);
   });
 
   it("rejects Sec-Fetch-Site other than same-origin", async () => {
-    const res = await post(`${PROD}/api/session`, { headers: { "Sec-Fetch-Site": "cross-site" } });
-    expect(res.status).toBe(403);
-    expect((await post(`${PROD}/api/session`, { headers: { "Sec-Fetch-Site": "same-site" } })).status).toBe(403);
-    expect((await post(`${PROD}/api/session`, { headers: { "Sec-Fetch-Site": "same-origin" } })).status).toBe(200);
+    expect((await post(`${PROD}${TOKEN}`, { headers: { "Sec-Fetch-Site": "cross-site" } })).status).toBe(403);
+    expect((await post(`${PROD}${TOKEN}`, { headers: { "Sec-Fetch-Site": "same-site" } })).status).toBe(403);
+    expect((await post(`${PROD}${TOKEN}`, { headers: { "Sec-Fetch-Site": "same-origin" } })).status).toBe(200);
   });
 
   it("requires a JSON content type on bodies", async () => {
-    const form = await post(`${PROD}/api/session`, { contentType: "application/x-www-form-urlencoded" });
-    expect(form.status).toBe(415);
-    expect((await post(`${PROD}/api/session`, { contentType: "text/plain" })).status).toBe(415);
-    expect((await post(`${PROD}/api/session`, { contentType: null })).status).toBe(415);
-    expect((await post(`${PROD}/api/session`, { contentType: "application/json; charset=utf-8" })).status).toBe(200);
+    expect((await post(`${PROD}${TOKEN}`, { contentType: "application/x-www-form-urlencoded" })).status).toBe(415);
+    expect((await post(`${PROD}${TOKEN}`, { contentType: "text/plain" })).status).toBe(415);
+    expect((await post(`${PROD}${TOKEN}`, { contentType: null })).status).toBe(415);
+    expect((await post(`${PROD}${TOKEN}`, { contentType: "application/json; charset=utf-8" })).status).toBe(200);
   });
 
   it("lets the Vite dev server on :5173 through to a local Worker, and nowhere else", async () => {
-    expect((await post(`${LOCAL}/api/session`, { origin: "http://localhost:5173" })).status).toBe(200);
-    expect((await post(`${PROD}/api/session`, { origin: "http://localhost:5173" })).status).toBe(403);
-    expect((await post(`${LOCAL}/api/session`, { origin: "https://evil.example" })).status).toBe(403);
+    expect((await post(`${LOCAL}${TOKEN}`, { origin: "http://localhost:5173" })).status).toBe(200);
+    expect((await post(`${PROD}${TOKEN}`, { origin: "http://localhost:5173" })).status).toBe(403);
+    expect((await post(`${LOCAL}${TOKEN}`, { origin: "https://evil.example" })).status).toBe(403);
   });
 });
 
-describe("POST /api/session (sign in)", () => {
-  it("creates the user and sets a __Host- cookie on https", async () => {
-    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken() } }));
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
-      user: { name: "Ada Lovelace", email: "ada@example.com", picture: "https://lh3.googleusercontent.com/a/ada", tag: ADA_TAG },
-    });
-    const cookie = res.headers.get("Set-Cookie")!;
-    expect(cookie).toMatch(/^__Host-woe_session=[A-Za-z0-9_-]{43}; /);
-    expect(cookie).toContain("; Path=/");
-    expect(cookie).toContain("; Secure");
-    expect(cookie).toContain("; HttpOnly");
-    expect(cookie).toContain("; SameSite=Lax");
-    expect(cookie).toContain(`; Max-Age=${30 * 24 * 60 * 60}`);
-    expect(cookie).not.toContain("Domain");
-
-    const user = await env.DB.prepare("SELECT * FROM users").first();
-    expect(user).toMatchObject({ id: "1234567890", email: "ada@example.com", name: "Ada Lovelace", created_at: T0, last_login_at: T0 });
-  });
-
-  it("uses a plain cookie without Secure on http://localhost", async () => {
-    const res = await call(req("POST", `${LOCAL}/api/session`, { body: { code: await signToken() } }));
-    expect(res.status).toBe(200);
-    const cookie = res.headers.get("Set-Cookie")!;
-    expect(cookie).toMatch(/^woe_session=/);
-    expect(cookie).not.toContain("Secure");
-    expect(cookie).toContain("HttpOnly");
-  });
-
-  it("refuses plain http on any other host", async () => {
-    const res = await call(req("POST", "http://writeorexplode.com/api/session", { body: { code: await signToken() } }));
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: "insecure" });
-    expect(res.headers.get("Set-Cookie")).toBeNull();
-  });
-
-  it("stores only a hash of the session token", async () => {
-    const pair = await signIn();
-    const token = pair.split("=")[1];
-    const rows = await env.DB.prepare("SELECT id FROM auth_sessions").all<{ id: string }>();
-    expect(rows.results).toEqual([{ id: await hashToken(token) }]);
-    expect(JSON.stringify(rows.results)).not.toContain(token);
-  });
-
-  it("refreshes the profile on the next sign-in but keeps created_at", async () => {
-    await signIn();
-    const later = T0 + 5 * DAY;
-    await signIn(PROD, claims({ name: "Ada King", picture: "https://lh3.googleusercontent.com/a/new" }, later), later);
-    const user = await env.DB.prepare("SELECT * FROM users").first();
-    expect(user).toMatchObject({ name: "Ada King", picture: "https://lh3.googleusercontent.com/a/new", created_at: T0, updated_at: later, last_login_at: later });
-    expect(await count("SELECT count(*) AS n FROM users")).toBe(1);
-  });
-
-  it("replaces the session the request already had", async () => {
-    const first = await signIn();
-    const res = await call(req("POST", `${PROD}/api/session`, { cookie: first, body: { code: await signToken() } }));
-    expect(res.status).toBe(200);
-    expect(await count("SELECT count(*) AS n FROM auth_sessions")).toBe(1);
-    expect((await call(req("GET", `${PROD}/api/me`, { cookie: first }))).status).toBe(401);
-  });
-
-  it("clears the user's expired sessions when starting a new one", async () => {
-    await signIn();
-    await signIn(PROD, claims({}, T0 + 31 * DAY), T0 + 31 * DAY);
-    expect(await count("SELECT count(*) AS n FROM auth_sessions")).toBe(1);
-  });
-
-  it("answers bad input with 400", async () => {
-    for (const body of ["{not json", {}, { code: 42 }, { code: "" }, null, []]) {
-      const res = await call(req("POST", `${PROD}/api/session`, { body: body === null ? "null" : body }));
-      expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(await res.json()).toEqual({ error: "bad_request" });
-    }
-  });
-
-  it("answers an invalid token with 401 invalid_token and an unverified email with 401 email_unverified", async () => {
-    const bad = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken(claims({ aud: "x" })) } }));
-    expect(bad.status).toBe(401);
-    expect(await bad.json()).toEqual({ error: "invalid_token" });
-    const unverified = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken(claims({ email_verified: false })) } }));
-    expect(unverified.status).toBe(401);
-    expect(await unverified.json()).toEqual({ error: "email_unverified" });
-    expect(await count("SELECT count(*) AS n FROM users")).toBe(0);
-  });
-
-  it("refuses bodies over 4 KB", async () => {
-    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: "x".repeat(5 * 1024) } }));
-    expect(res.status).toBe(413);
-  });
-});
-
-describe("POST /api/session: the code exchange", () => {
-  it("sends Google the code, our client and secret, and the page's origin as redirect_uri", async () => {
-    const code = await signToken();
-    expect((await call(req("POST", `${LOCAL}/api/session`, { origin: "http://localhost:5173", body: { code } }))).status).toBe(200);
-    expect(tokenRequests).toHaveLength(1);
-    expect(Object.fromEntries(tokenRequests[0])).toEqual({
-      code,
-      client_id: expect.stringContaining(".apps.googleusercontent.com"),
-      client_secret: "test-secret",
-      redirect_uri: "http://localhost:5173",
-      grant_type: "authorization_code",
-    });
-  });
-
-  it("tries redirect_uri=postmessage if Google says the origin doesn't match", async () => {
-    const google: typeof fetch = async (_i, init) => {
-      const form = new URLSearchParams(String(init?.body));
-      tokenRequests.push(form);
-      if (form.get("redirect_uri") !== "postmessage") return Response.json({ error: "redirect_uri_mismatch" }, { status: 400 });
-      return Response.json({ id_token: form.get("code") });
-    };
-    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken() } }), T0, env, { googleFetch: google });
-    expect(res.status).toBe(200);
-    expect(tokenRequests.map((f) => f.get("redirect_uri"))).toEqual([PROD, "postmessage"]);
-  });
-
-  it("answers a spent or made-up code with 401 invalid_token, and creates nobody", async () => {
-    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: "used" } }));
-    expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({ error: "invalid_token" });
-    expect(await count("SELECT count(*) AS n FROM users")).toBe(0);
-  });
-
-  it("answers 502 google_unavailable when Google is down or unreachable", async () => {
-    const down = await call(req("POST", `${PROD}/api/session`, { body: { code: "down" } }));
-    expect(down.status).toBe(502);
-    expect(await down.json()).toEqual({ error: "google_unavailable" });
-    const unreachable = await call(req("POST", `${PROD}/api/session`, { body: { code: "x" } }), T0, env, {
-      googleFetch: async () => {
-        throw new TypeError("network");
-      },
-    });
-    expect(unreachable.status).toBe(502);
-  });
-
-  it("requires the X-Requested-With header Google's popup flow asks for", async () => {
-    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken() }, headers: { "X-Requested-With": "" } }));
-    expect(res.status).toBe(403);
-    expect(tokenRequests).toHaveLength(0);
-  });
-
-  it("answers 503 not_configured without the client secret, without calling Google", async () => {
-    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken() } }), T0, { ...env, GOOGLE_CLIENT_SECRET: undefined } as unknown as Env);
-    expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ error: "not_configured" });
-    expect(tokenRequests).toHaveLength(0);
+describe("POST /api/session", () => {
+  it("is gone: sign-in is a full-page redirect now", async () => {
+    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: "x" } }));
+    expect(res.status).toBe(405);
+    expect(res.headers.get("Allow")).toBe("DELETE");
   });
 });
 
@@ -247,7 +107,9 @@ describe("GET /api/me", () => {
     const cookie = await signIn();
     const res = await call(req("GET", `${PROD}/api/me`, { cookie }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ user: { name: "Ada Lovelace", email: "ada@example.com", picture: "https://lh3.googleusercontent.com/a/ada", tag: ADA_TAG } });
+    expect(await res.json()).toEqual({
+      user: { name: "Ada Lovelace", email: "ada@example.com", picture: "https://lh3.googleusercontent.com/a/ada", tag: ADA_TAG, drive: true },
+    });
     expect(res.headers.get("Set-Cookie")).toBeNull(); // not renewed within a day
   });
 
@@ -330,6 +192,15 @@ describe("DELETE /api/session (sign out)", () => {
     expect((await call(req("GET", `${PROD}/api/me`, { cookie: laptop }))).status).toBe(200);
   });
 
+  it("keeps Drive connected for the person's other devices", async () => {
+    const phone = await signIn();
+    const laptop = await signIn();
+    await call(req("DELETE", `${PROD}/api/session`, { cookie: phone }));
+    expect(await count("SELECT count(*) AS n FROM drive_credentials")).toBe(1);
+    expect((await call(req("POST", `${PROD}/api/drive/token`, { cookie: laptop, body: {} }))).status).toBe(200);
+    expect(googleRequests.some((r) => r.url.endsWith("/revoke"))).toBe(false);
+  });
+
   it("is fine when not signed in", async () => {
     expect((await call(req("DELETE", `${PROD}/api/session`))).status).toBe(204);
   });
@@ -369,6 +240,16 @@ describe("DELETE /api/me (delete account)", () => {
     for (const t of withUserId) expect(await count(`SELECT count(*) AS n FROM ${t} WHERE user_id = ?`, "1234567890"), t).toBeGreaterThan(0);
     await call(req("DELETE", `${PROD}/api/me`, { cookie }));
     for (const t of withUserId) expect(await count(`SELECT count(*) AS n FROM ${t} WHERE user_id = ?`, "1234567890"), t).toBe(0);
+  });
+
+  it("revokes Drive with Google and deletes the stored token, even if Google doesn't answer", async () => {
+    const cookie = await signIn();
+    fakeGoogleState.revokeFails = true;
+    expect((await call(req("DELETE", `${PROD}/api/me`, { cookie }))).status).toBe(204);
+    const revokes = googleRequests.filter((r) => r.url === "https://oauth2.googleapis.com/revoke");
+    expect(revokes).toHaveLength(1);
+    expect(revokes[0].form.get("token")).toMatch(/^rt-/);
+    expect(await count("SELECT count(*) AS n FROM drive_credentials")).toBe(0);
   });
 
   it("answers 401 when signed out", async () => {

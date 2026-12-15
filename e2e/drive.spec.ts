@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { ADA, stub } from "./api";
 import { cmd, expectText } from "./helpers";
 import { expect, test, type Page } from "./test";
 
@@ -443,4 +444,119 @@ test("Drive is hidden where Google doesn't know the address", async ({ page, bas
   await expect(cmd(page, "drive-new")).toBeHidden();
   await page.keyboard.press("ControlOrMeta+Shift+S");
   await expect(page.locator("#new-confirm")).toBeVisible(); // nothing happened
+});
+
+// ----- Signed in: Drive access comes from the account, with no Google window -----
+
+test.describe("signed in", () => {
+  const SIGNED_IN = (drive = true) => ({ status: 200, body: { user: { ...ADA, drive } } });
+  /** Count requests for Google's sign-in script (the popup's library). */
+  const gisLoads = (page: Page) => {
+    let n = 0;
+    page.on("request", (r) => {
+      if (r.url().startsWith("https://accounts.google.com/")) n++;
+    });
+    return () => n;
+  };
+
+  test("Save to Drive uses the account's Drive access: no Google window, nothing loaded from Google", async ({ page }) => {
+    const api = stub({ me: SIGNED_IN() });
+    await api.setup(page);
+    const requests = await mockGoogle(page);
+    const loads = gisLoads(page);
+    await openWithDraft(page);
+    await page.waitForLoadState("networkidle");
+    await page.keyboard.press("ControlOrMeta+Shift+S");
+    await expect(msg(page)).toHaveText("Saved to 📁 Write or Explode ✓");
+    expect(requests.every((r) => r.auth === "Bearer server-token-1")).toBe(true);
+    expect(loads()).toBe(0);
+    expect(api.sent.filter((r) => new URL(r.url()).pathname === "/api/drive/token")).toHaveLength(1);
+  });
+
+  test("the folder Picker gets the account's token too", async ({ page }) => {
+    const api = stub({ me: SIGNED_IN() });
+    await api.setup(page);
+    await mockGoogle(page);
+    await openWithDraft(page);
+    await pick(page, "F1", "Essays");
+    await changeFolder(page);
+    await expect(msg(page)).toContainText("New saves go to 📁 Essays ✓");
+    const calls = await page.evaluate(() => (window as unknown as { __pickerCalls: unknown[][] }).__pickerCalls);
+    expect(calls).toContainEqual(["setOAuthToken", "server-token-1"]);
+  });
+
+  for (const [cmdName, press] of [
+    ["drive", (page: Page) => page.keyboard.press("ControlOrMeta+Shift+S")],
+    ["drive-new", async (page: Page) => {
+      await page.keyboard.press("ControlOrMeta+Enter");
+      await page.keyboard.press("ControlOrMeta+Shift+S");
+    }],
+  ] as const) {
+    test(`not connected yet (${cmdName}): one trip to Google to allow Drive, then it saves by itself`, async ({ page }) => {
+      const api = stub({ me: SIGNED_IN(false) });
+      await api.setup(page);
+      const requests = await mockGoogle(page);
+      let dialogs = 0;
+      page.on("dialog", (d) => {
+        dialogs++;
+        void d.dismiss();
+      });
+      await openWithDraft(page);
+      await page.waitForLoadState("networkidle");
+      await press(page);
+      if (cmdName === "drive") {
+        await expect(msg(page)).toHaveText("Saved to 📁 Write or Explode ✓");
+        await expect(page.locator("#final")).toContainText("The fog came off the water");
+      } else {
+        // The start page shows for a moment while the page loads: wait for the save itself.
+        await expect.poll(() => uploads(requests).length).toBe(1);
+        await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+        await expect(page.locator("#screen-complete")).toBeHidden();
+      }
+      const [start] = api.authStarts();
+      expect(start.searchParams.get("drive")).toBe("1");
+      expect(dialogs).toBe(0); // no "Leave site?" on the way out
+      expect(uploads(requests)).toHaveLength(1);
+      expect(media(uploads(requests)[0])).toContain("The fog came off the water like smoke.");
+      expect(new URL(page.url()).search).toBe("");
+      expect(await page.evaluate(() => sessionStorage.getItem("woe.driveResume"))).toBeNull();
+    });
+  }
+
+  test("Google revoked it: the Worker's 409 sends them to reconnect, and the save finishes", async ({ page }) => {
+    const api = stub({ me: SIGNED_IN(), driveToken: [{ status: 409, body: { error: "drive_not_connected" } }] });
+    await api.setup(page);
+    const requests = await mockGoogle(page);
+    await openWithDraft(page);
+    await page.waitForLoadState("networkidle");
+    await page.keyboard.press("ControlOrMeta+Shift+S");
+    await expect(msg(page)).toHaveText("Saved to 📁 Write or Explode ✓");
+    expect(api.authStarts()).toHaveLength(1);
+    expect(uploads(requests)).toHaveLength(1);
+  });
+
+  test("if they don't allow Drive, nothing is saved and the draft stays", async ({ page }) => {
+    const api = stub({ me: SIGNED_IN(false), authReturn: () => "drive=denied" });
+    await api.setup(page);
+    const requests = await mockGoogle(page);
+    await openWithDraft(page);
+    await page.waitForLoadState("networkidle");
+    await page.keyboard.press("ControlOrMeta+Shift+S");
+    await expect(msg(page)).toHaveText("Drive access wasn’t allowed, so nothing was saved.");
+    await expect(page.locator("#final")).toContainText("The fog came off the water");
+    expect(uploads(requests)).toHaveLength(0);
+    expect(await storedDraft(page)).not.toBeNull();
+  });
+
+  test("if the session ended, it says so and shows Sign in again", async ({ page }) => {
+    const api = stub({ me: [SIGNED_IN(), { status: 401, body: { error: "signed_out" } }], driveToken: [{ status: 401, body: { error: "signed_out" } }] });
+    await api.setup(page);
+    const requests = await mockGoogle(page);
+    await openWithDraft(page);
+    await page.waitForLoadState("networkidle");
+    await page.keyboard.press("ControlOrMeta+Shift+S");
+    await expect(msg(page)).toContainText("You’re signed out, so nothing was saved.");
+    expect(uploads(requests)).toHaveLength(0);
+    await expect.poll(() => api.sent.filter((r) => new URL(r.url()).pathname === "/api/me").length).toBe(2);
+  });
 });

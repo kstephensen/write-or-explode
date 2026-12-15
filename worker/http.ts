@@ -29,6 +29,16 @@ export function noContent(extra?: HeadersInit): Response {
   return new Response(null, { status: 204, headers: apiHeaders(extra) });
 }
 
+/**
+ * A 302 for full-page navigations (sign-in with Google). No-store, and no Referer, so the URL
+ * with Google's code in it isn't passed on.
+ */
+export function redirect(location: string, cookies: string[] = []): Response {
+  const headers = apiHeaders({ Location: location, "Referrer-Policy": "no-referrer" });
+  for (const c of cookies) headers.append("Set-Cookie", c);
+  return new Response(null, { status: 302, headers });
+}
+
 export function isLocalHost(hostname: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
 }

@@ -11,7 +11,12 @@ export default defineConfig({
       miniflare: {
         compatibilityDate: "2026-12-14",
         d1Databases: ["DB"],
-        bindings: { GOOGLE_CLIENT_SECRET: "test-secret", TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "../migrations")) },
+        bindings: {
+          GOOGLE_CLIENT_SECRET: "test-secret",
+          // 32 bytes of 0x01, base64. Test only.
+          DRIVE_TOKEN_KEY: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "../migrations")),
+        },
       },
     })),
   ],

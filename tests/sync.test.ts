@@ -4,8 +4,8 @@ import type { AccountUser } from "../src/account";
 import { loadHistory, mergeRuns, MAX_RECORDS, type SessionRecord } from "../src/stats";
 import { createSync, pendingRuns, PULL_OVERLAP_MS } from "../src/sync";
 
-const ADA: AccountUser = { name: "Ada", email: "ada@example.com", picture: null, tag: "aaaaaaaaaaaaaaaa" };
-const BOB: AccountUser = { name: "Bob", email: "bob@example.com", picture: null, tag: "bbbbbbbbbbbbbbbb" };
+const ADA: AccountUser = { name: "Ada", email: "ada@example.com", picture: null, tag: "aaaaaaaaaaaaaaaa", drive: false };
+const BOB: AccountUser = { name: "Bob", email: "bob@example.com", picture: null, tag: "bbbbbbbbbbbbbbbb", drive: false };
 const T0 = Date.UTC(2026, 11, 14, 12);
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
