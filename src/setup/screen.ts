@@ -5,7 +5,9 @@
  */
 import { visibleHistory } from "../account/sync";
 import { $ } from "../app/dom";
-import { currentStreak, wordsThisWeek } from "../stats/stats";
+import { hoverCard } from "../lib/hoverCard";
+import { renderStatsCard } from "../stats/card";
+import { chartData, currentStreak, wordsThisWeek } from "../stats/stats";
 import prompts from "./prompts.json";
 import { goalAmount, LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
 
@@ -161,10 +163,11 @@ export function createSetupScreen(deps: SetupScreenDeps): SetupScreen {
   });
 
   function renderStats(): void {
+    const wrap = $("#stats-wrap");
     const el = $("#stats");
     const history = visibleHistory();
     if (history.length === 0) {
-      el.hidden = true;
+      wrap.hidden = true;
       return;
     }
     const streak = currentStreak(history);
@@ -172,8 +175,11 @@ export function createSetupScreen(deps: SetupScreenDeps): SetupScreen {
     el.replaceChildren();
     const strong = (t: string) => Object.assign(document.createElement("strong"), { textContent: t });
     el.append(strong(String(streak)), ` day streak · `, strong(week.toLocaleString()), ` words this week`);
-    el.hidden = false;
+    renderStatsCard($("#stats-card"), chartData(history));
+    wrap.hidden = false;
   }
+  // Hover (or focus, or tap) the streak line for the last 26 weeks, day by day.
+  hoverCard($("#stats-wrap"), $("#stats-card"));
 
   $("#btn-prompt").addEventListener("click", () => {
     let i = Math.floor(Math.random() * prompts.length);

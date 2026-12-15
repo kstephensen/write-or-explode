@@ -122,6 +122,23 @@ test("stats show streak and words this week after a session", async ({ page }) =
   await page.locator('[data-cmd="download"]').click();
   await page.locator('[data-cmd="new"]').click();
   await expect(page.locator("#stats")).toHaveText("1 day streak · 50 words this week");
+
+  // Point at the streak line: the card shows the last 26 weeks, with today shaded.
+  const card = page.locator("#stats-card");
+  await expect(card).toBeHidden();
+  await page.locator("#stats").hover();
+  await expect(card).toBeVisible();
+  await expect(card.locator(".heat-cell.today")).toHaveAttribute("data-level", "1");
+  await expect(card.locator(".stats-fig").first()).toHaveText("1day streak");
+  await card.locator(".heat-cell.today").hover();
+  await expect(card.locator(".heat-detail")).toContainText("50 words · 1 finished");
+  // Keyboard: focus opens it, Esc closes it.
+  await page.mouse.move(0, 0);
+  await expect(card).toBeHidden();
+  await page.locator("#stats").focus();
+  await expect(card).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
 });
 
 test("a lost session is recorded but adds no words", async ({ page }) => {

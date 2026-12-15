@@ -13,6 +13,13 @@
   --measure: 70ch;
   --text-size: 20px;
   --paragraph-gap: 0.75em;
+  /* Pop-ups: settings tooltips, Done's hover cards, the account menu and the streak card. */
+  --pop-bg: var(--bg-raised);
+  --pop-border: 1px solid var(--line);
+  --pop-radius: 6px;
+  --pop-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  --pop-font: 13px/1.45 var(--sans);
+  --pop-color: var(--fg-dim);
   color-scheme: dark;
 }
 
@@ -272,7 +279,7 @@ textarea {
   color: transparent;
 }
 
-/* Tooltips: a short note under a setting after a brief hover, or when it has keyboard focus. */
+/* Tooltips: a short note under a setting while you point at it, or while it has keyboard focus. */
 [data-tip] {
   position: relative;
 }
@@ -286,36 +293,24 @@ textarea {
   width: max-content;
   max-width: 16rem;
   padding: 0.4rem 0.65rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg-raised);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.4);
-  color: var(--fg-dim);
-  font-family: var(--sans);
-  font-size: 12px;
-  line-height: 1.45;
+  border: var(--pop-border);
+  border-radius: var(--pop-radius);
+  background: var(--pop-bg);
+  box-shadow: var(--pop-shadow);
+  color: var(--pop-color);
+  font: var(--pop-font);
+  font-size: 12px; /* one-line hints: a touch smaller than the cards */
   text-align: center;
   white-space: normal;
   text-wrap: balance;
   pointer-events: none;
-  opacity: 0;
   visibility: hidden;
-  transform: translate(-50%, -3px);
-  transition:
-    opacity 120ms ease,
-    transform 120ms ease,
-    visibility 0s linear 120ms;
+  transform: translateX(-50%);
 }
 
 [data-tip]:hover::after,
 [data-tip]:has(:focus-visible)::after {
-  opacity: 1;
   visibility: visible;
-  transform: translate(-50%, 0);
-  transition:
-    opacity 150ms ease 400ms,
-    transform 150ms ease 400ms,
-    visibility 0s linear 400ms;
 }
 
 /* Off once you type, until the mouse moves (setup/screen.ts). */
@@ -325,7 +320,6 @@ textarea {
 
 /* A chip's own note wins over its group's. */
 [data-tip]:has([data-tip]:hover)::after {
-  opacity: 0;
   visibility: hidden;
 }
 
@@ -469,10 +463,149 @@ input[type="text"]:focus {
   margin-left: auto;
 }
 
+/* The streak line: a quiet button that opens the streak card above it. */
+.stats-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
 .stats {
   margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--fg-faint);
+  font: inherit;
   font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+/* Opens up and to the left, so it stays in the window under the right-hand streak line. */
+.bar-pop.stats-card {
+  left: auto;
+  right: 0;
+  gap: 0.75rem;
+  padding: 0.85rem 0.95rem 0.7rem;
+  white-space: nowrap;
+}
+
+.stats-figs {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.stats-fig {
+  display: flex;
+  flex-direction: column;
+}
+
+.stats-fig strong {
+  color: var(--fg);
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-fig span {
+  color: var(--fg-faint);
+  font-size: 11.5px;
+}
+
+/* 26 week columns of 7 days, with day names on the left and month names on top. */
+.heat {
+  --cell: 11px;
+  display: grid;
+  grid-template-columns: auto repeat(26, var(--cell));
+  grid-template-rows: auto repeat(7, var(--cell));
+  gap: 3px;
+  color: var(--fg-faint);
+  font-size: 10.5px;
+  line-height: 1;
+}
+
+.heat-month {
+  grid-row: 1;
+  padding-bottom: 3px;
+}
+
+.heat-day {
+  grid-column: 1;
+  padding-right: 5px;
+  align-self: center;
+}
+
+/* Sequential, one hue: the accent mixed into the card, darkest for a quiet day, lightest for 1,000+ words. */
+.heat-cell {
+  display: inline-block;
+  width: var(--cell, 11px);
+  height: var(--cell, 11px);
+  border-radius: 2px;
+  background: var(--line);
+}
+.heat-cell[data-level="1"] { background: color-mix(in oklab, var(--accent) 28%, var(--pop-bg)); }
+.heat-cell[data-level="2"] { background: color-mix(in oklab, var(--accent) 50%, var(--pop-bg)); }
+.heat-cell[data-level="3"] { background: color-mix(in oklab, var(--accent) 74%, var(--pop-bg)); }
+.heat-cell[data-level="4"] { background: var(--accent); }
+
+/* Every draft that day exploded: you showed up, but nothing was kept. */
+.heat-cell.exploded {
+  box-shadow: inset 0 0 0 1px rgb(var(--danger-rgb) / 0.6);
+}
+
+.heat-cell.today {
+  outline: 1px solid var(--fg-dim);
+  outline-offset: 1px;
+}
+
+.heat .heat-cell:hover {
+  outline: 1px solid var(--fg);
+  outline-offset: 1px;
+}
+
+.heat-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1.5rem;
+  color: var(--fg-faint);
+  font-size: 11.5px;
+}
+
+.heat-detail {
+  color: var(--fg-dim);
+}
+
+.heat-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.heat-legend .heat-cell {
+  --cell: 9px;
+}
+
+.heat-legend .exploded {
+  margin-left: 0.6rem;
+}
+
+@media (max-width: 480px) {
+  .heat {
+    --cell: 8px;
+  }
+  .bar-pop.stats-card {
+    white-space: normal;
+  }
+  /* Two fixed rows, so a longer day note can't change the card's height under the mouse. */
+  .heat-foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .stats-figs {
+    gap: 0.75rem;
+  }
 }
 
 .stats strong {
@@ -527,10 +660,12 @@ input[type="text"]:focus {
   width: max-content;
   max-width: min(20rem, calc(100vw - 48px));
   padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg-raised);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  border: var(--pop-border);
+  border-radius: var(--pop-radius);
+  background: var(--pop-bg);
+  box-shadow: var(--pop-shadow);
+  color: var(--pop-color);
+  font: var(--pop-font);
 }
 
 .account-menu[hidden] {
@@ -1299,12 +1434,12 @@ body.reviewing {
   min-width: 15rem;
   max-width: min(26rem, 90vw);
   padding: 0.7rem 0.8rem 0.6rem;
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
-  color: var(--fg-dim);
-  font-size: 13px;
+  background: var(--pop-bg);
+  border: var(--pop-border);
+  border-radius: var(--pop-radius);
+  box-shadow: var(--pop-shadow);
+  color: var(--pop-color);
+  font: var(--pop-font);
 }
 
 /* An invisible bridge, so moving the mouse up from the button doesn't close it. */
