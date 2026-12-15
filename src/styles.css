@@ -449,7 +449,9 @@ input[type="range"] {
 
 .account-google {
   display: inline-flex;
-  color-scheme: normal; /* Google's button is an iframe; keep its own background */
+  /* Google's button is an iframe with a light color scheme. Any other scheme here (even
+     "normal", under the page's dark one) makes the browser paint a white box behind it. */
+  color-scheme: light;
 }
 
 .account-note {
