@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { accountsAvailable, currentUser, fetchMe, initAccount, onAccountChange, parseUser, type AccountUser } from "../src/account";
+import { accountsAvailable, currentUser, fetchMe, initAccount, onAccountChange, parseUser, recheckAccount, type AccountUser } from "../src/account";
 import type { GoogleOAuth2 } from "../src/google";
 
 const loc = (url: string) => {
@@ -7,7 +7,7 @@ const loc = (url: string) => {
   return { protocol: u.protocol, origin: u.origin, hostname: u.hostname };
 };
 
-const ada: AccountUser = { name: "Ada Lovelace", email: "ada@example.com", picture: "https://lh3.googleusercontent.com/a/ada" };
+const ada: AccountUser = { name: "Ada Lovelace", email: "ada@example.com", picture: "https://lh3.googleusercontent.com/a/ada", tag: "0123456789abcdef" };
 
 function reply(status: number, body?: unknown, type = "application/json"): Response {
   return new Response(body === undefined ? null : typeof body === "string" ? body : JSON.stringify(body), {
@@ -38,10 +38,15 @@ describe("accountsAvailable", () => {
 describe("parseUser", () => {
   it("reads the API's user", () => {
     expect(parseUser({ user: ada })).toEqual(ada);
-    expect(parseUser({ user: { email: "x@y.z", name: "", picture: "http://insecure" } })).toEqual({ email: "x@y.z", name: null, picture: null });
+    expect(parseUser({ user: { email: "x@y.z", name: "", picture: "http://insecure", tag: "fedcba9876543210" } })).toEqual({
+      email: "x@y.z",
+      name: null,
+      picture: null,
+      tag: "fedcba9876543210",
+    });
   });
   it("rejects anything else", () => {
-    for (const v of [undefined, null, "<html>", {}, { user: null }, { user: { name: "No email" } }]) expect(parseUser(v)).toBeNull();
+    for (const v of [undefined, null, "<html>", {}, { user: null }, { user: { name: "No email" } }, { user: { ...ada, tag: undefined } }, { user: { ...ada, tag: "1234567890" } }, { user: { ...ada, tag: "0123456789ABCDEF" } }]) expect(parseUser(v)).toBeNull();
   });
 });
 
@@ -212,5 +217,16 @@ describe("the account spot", () => {
     const button = root.querySelector(".account-button")!;
     expect(button.textContent).toBe("AAda"); // initial avatar + first name
     expect(button.getAttribute("title")).toBe("Signed in as ada@example.com");
+  });
+
+  it("recheckAccount shows Sign in again once the session has ended", async () => {
+    let signedIn = true;
+    const f = async () => (signedIn ? reply(200, { user: ada }) : reply(401, { error: "signed_out" }));
+    await initAccount(root, { fetch: f as typeof fetch, loadGoogle, location: PROD });
+    expect(currentUser()).toEqual(ada);
+    signedIn = false;
+    await recheckAccount();
+    expect(currentUser()).toBeNull();
+    expect(signInButton().textContent).toBe("Sign in");
   });
 });

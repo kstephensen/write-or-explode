@@ -12,6 +12,8 @@ export interface AccountUser {
   name: string | null;
   email: string;
   picture: string | null;
+  /** Stable, opaque account tag from the API. Synced stats on this device are keyed by it. */
+  tag: string;
 }
 
 export type MeResult = { status: "signedIn"; user: AccountUser } | { status: "signedOut" } | { status: "unavailable" };
@@ -30,10 +32,12 @@ export function accountsAvailable(loc: Pick<Location, "protocol" | "origin" | "h
 export function parseUser(value: unknown): AccountUser | null {
   const u = (value as { user?: unknown } | null)?.user as Record<string, unknown> | undefined;
   if (!u || typeof u !== "object" || typeof u.email !== "string") return null;
+  if (typeof u.tag !== "string" || !/^[0-9a-f]{16}$/.test(u.tag)) return null;
   return {
     email: u.email,
     name: typeof u.name === "string" && u.name.trim() ? u.name : null,
     picture: typeof u.picture === "string" && u.picture.startsWith("https://") ? u.picture : null,
+    tag: u.tag,
   };
 }
 
@@ -117,6 +121,16 @@ function setUser(u: AccountUser | null): void {
   if (u === user) return;
   user = u;
   listeners.forEach((cb) => cb(u));
+}
+
+let recheck: (() => Promise<void>) | null = null;
+
+/**
+ * Ask /api/me again and show the answer. Stats sync calls this when the API says the session
+ * has ended (401) in the middle of a sync. Does nothing before the account spot is set up.
+ */
+export function recheckAccount(): Promise<void> {
+  return recheck ? recheck() : Promise.resolve();
 }
 
 // ---------- The account spot ----------
@@ -321,8 +335,15 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
     root.hidden = false;
   }
 
-  const me = await fetchMe(fetchImpl);
-  if (me.status === "signedIn") showSignedIn(me.user);
-  else if (me.status === "signedOut") showSignedOut();
-  else hide();
+  async function check(): Promise<void> {
+    const me = await fetchMe(fetchImpl);
+    if (me.status === "signedIn") showSignedIn(me.user);
+    else if (me.status === "signedOut") showSignedOut();
+    else {
+      setUser(null);
+      hide();
+    }
+  }
+  recheck = check;
+  await check();
 }

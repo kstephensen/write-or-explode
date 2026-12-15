@@ -15,7 +15,7 @@ const GIS_STUB = `
   } } };
 `;
 
-const ADA = { name: "Ada Lovelace", email: "ada@example.com", picture: null };
+const ADA = { name: "Ada Lovelace", email: "ada@example.com", picture: null, tag: "0123456789abcdef" };
 
 interface Api {
   me?: { status: number; body?: unknown } | "abort";

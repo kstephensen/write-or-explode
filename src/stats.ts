@@ -105,3 +105,32 @@ export function wordsThisWeek(history: SessionRecord[], now: Date = new Date()):
     .filter((r) => r.won && runDay(r) >= start && runDay(r) <= today)
     .reduce((sum, r) => sum + (r.words || 0), 0);
 }
+
+/** A run as it comes from the account (shared/runs.ts RunWire). */
+type RemoteRun = Pick<SessionRecord, "id" | "date" | "localDate" | "goalType" | "goalAmount" | "words" | "won">;
+
+/**
+ * Union of the local history and runs pulled from `owner`'s account, by id. Pulled runs that
+ * are new here are added as owned and synced. A local run of `owner` that the account already
+ * has is marked synced. Local runs win otherwise: nothing local is changed or dropped.
+ */
+export function mergeRuns(local: SessionRecord[], remote: RemoteRun[], owner: string): { list: SessionRecord[]; added: number; changed: boolean } {
+  const byId = new Map(local.map((r) => [r.id, r] as const));
+  const list = [...local];
+  let added = 0;
+  let changed = false;
+  for (const run of remote) {
+    const mine = byId.get(run.id);
+    if (!mine) {
+      const rec: SessionRecord = { ...run, owner, synced: true };
+      list.push(rec);
+      byId.set(run.id, rec);
+      added++;
+      changed = true;
+    } else if (mine.owner === owner && mine.synced !== true) {
+      mine.synced = true;
+      changed = true;
+    }
+  }
+  return { list, added, changed };
+}

@@ -31,7 +31,8 @@ import { ReviewView } from "./review/view";
 import { Session } from "./session";
 import type { Checker, Typo } from "./spell/checker";
 import { matchCase } from "./spell/rank";
-import { currentStreak, loadHistory, recordSession, wordsThisWeek } from "./stats";
+import { currentStreak, wordsThisWeek } from "./stats";
+import { initSync, recordRun, visibleHistory } from "./sync";
 import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, readJSON, saveCompletedDraft, writeJSON, type CompletedDraft } from "./storage";
 import { formatDuration } from "./text";
 import { goalAmount, LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
@@ -192,7 +193,7 @@ document.addEventListener(
 
 function renderStats(): void {
   const el = $("#stats");
-  const history = loadHistory();
+  const history = visibleHistory();
   if (history.length === 0) {
     el.hidden = true;
     return;
@@ -344,7 +345,7 @@ function lose(): void {
   // Blow up from where the writing stopped.
   const r = caretRect(editor.el) ?? editor.el.getBoundingClientRect();
   const origin = { x: r.left + (r.width || 0) / 2, y: r.top + r.height / 2 };
-  recordSession({
+  recordRun({
     date: new Date().toISOString(),
     goalType: session.settings.goalType,
     goalAmount: goalAmount(session.settings),
@@ -396,7 +397,7 @@ function win(): void {
   if (!session || session.phase !== "writing") return;
   session.win();
   timer?.stop();
-  recordSession({
+  recordRun({
     date: new Date().toISOString(),
     goalType: session.settings.goalType,
     goalAmount: goalAmount(session.settings),
@@ -1004,6 +1005,7 @@ if (new URLSearchParams(location.search).get("fullscreen") === "1") {
 // ---------- Boot ----------
 
 installIcons();
+initSync({ onChange: renderStats });
 void initAccount($("#account"));
 
 renderSetup();
