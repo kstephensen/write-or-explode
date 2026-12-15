@@ -42,8 +42,20 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
-        # Usually under a minute. It has hung on a download before: fail fast, then re-run.
+      # Ubuntu's apt mirror sometimes slows to ~100 KB/s partway through a run, and the install
+      # then crawls for many minutes. A healthy install takes about 40s, so each attempt gets 2
+      # minutes before a fresh one starts. It runs as root because Playwright then runs apt
+      # itself instead of through sudo, so timeout stops apt along with it.
+      - name: Install the browsers' system packages
+        timeout-minutes: 8
+        run: |
+          for attempt in 1 2 3; do
+            sudo env "PATH=$PATH" timeout --kill-after=10 $([ $attempt = 1 ] && echo 5 || echo 120) npx playwright install-deps chromium webkit && exit 0
+            echo "::warning::Installing the browsers' system packages failed or took over 2 minutes (attempt $attempt of 3)."
+            sudo dpkg --configure -a # finishes any install an attempt was stopped in the middle of
+          done
+          exit 1
+      - run: npx playwright install chromium webkit
         timeout-minutes: 5
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v4
