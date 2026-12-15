@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { dangerLevel, IdleTimer } from "../src/idleTimer";
+import { dangerLevel, IdleTimer } from "../src/writing/idleTimer";
 
 describe("dangerLevel", () => {
   it("is 0 until 40% of grace, then rises to 1", () => {

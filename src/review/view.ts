@@ -14,7 +14,7 @@
 import type { Checker, Typo } from "../spell/checker";
 import { matchCase } from "../spell/rank";
 import { sentenceAround, sentenceBounds } from "../spell/tokens";
-import { addPersonalWord, removePersonalWord } from "../storage";
+import { addPersonalWord, removePersonalWord } from "../lib/storage";
 import {
   applyDecisions,
   back,

@@ -1,4 +1,4 @@
-import { isoDate, slugify } from "./text";
+import { isoDate, slugify } from "../lib/text";
 
 export type DownloadFormat = "md" | "txt";
 

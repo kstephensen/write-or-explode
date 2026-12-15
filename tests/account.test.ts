@@ -13,7 +13,7 @@ import {
   setDriveConnected,
   signInUrl,
   type AccountUser,
-} from "../src/account";
+} from "../src/account/account";
 
 const loc = (url: string) => {
   const u = new URL(url);

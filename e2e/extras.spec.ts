@@ -1,5 +1,5 @@
 import { expect, test } from "./test";
-import prompts from "../src/prompts.json" with { type: "json" };
+import prompts from "../src/setup/prompts.json" with { type: "json" };
 import { editor, open, start, words } from "./helpers";
 
 test("Random prompt fills the title from the prompt list and is remembered", async ({ page }) => {

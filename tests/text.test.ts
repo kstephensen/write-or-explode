@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, isoDate, slugify, visibleTail, wordCount } from "../src/text";
+import { formatDuration, isoDate, slugify, visibleTail, wordCount } from "../src/lib/text";
 
 describe("wordCount", () => {
   it("counts whitespace-separated words", () => {

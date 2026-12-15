@@ -145,7 +145,7 @@ npx wrangler d1 migrations apply write-or-explode --remote
 
 **Branch previews:** branch builds run `wrangler preview`. Previews don't inherit the database binding, so they never touch live data. On a preview, `/api` answers 503 and sign-in is hidden (Google doesn't accept preview hostnames anyway, and previews have no secret). The build log warns about the missing `DB` binding; that's expected.
 
-**Forking?** Change `name` and the `routes` in `wrangler.jsonc` to your own domain, or delete `routes` to use a free `*.workers.dev` address. For sign-in, create your own D1 database (`npx wrangler d1 create <name>`) and Google OAuth client, and put their ids in `wrangler.jsonc` and `shared/google.ts`. For Save to Drive, set `CLIENT_ID` and `APP_ID` in `src/drive.ts`, and your domain in `isDriveOrigin`. `dist/` is plain static files, so any static host works too, just without sign-in.
+**Forking?** Change `name` and the `routes` in `wrangler.jsonc` to your own domain, or delete `routes` to use a free `*.workers.dev` address. For sign-in, create your own D1 database (`npx wrangler d1 create <name>`) and Google OAuth client, and put their ids in `wrangler.jsonc` and `shared/google.ts`. For Save to Drive, set `CLIENT_ID` and `APP_ID` in `src/drive/api.ts`, and your domain in `isDriveOrigin`. `dist/` is plain static files, so any static host works too, just without sign-in.
 
 ## Raspberry Pi (kiosk mode)
 
@@ -175,38 +175,39 @@ To launch on boot, add the two commands to a script and run it from your desktop
 ## Project layout
 
 ```
-index.html            all four screens (setup, writing, lost, complete) and the Fix typos overlay
-src/main.ts           wiring and screen flow
-src/session.ts        session state: ready → writing → lost | won
-src/idleTimer.ts      100 ms idle polling, warning level, timeout
-src/hardcore.ts       forward-only rules and the input guard
-src/editor.ts         writing surface, danger fade, hide-text view
-src/richtext.ts       paragraph editor (contenteditable ↔ plain text), caret, typewriter scrolling
-src/progress.ts       progress bar and status line
-src/export.ts         copy, download, filenames
-src/drive.ts          Save to Drive: Drive API calls, chosen folder, app folder fallback
-src/google.ts         Drive access tokens (from the Worker when signed in, Google's popup when not) and the folder Picker
-src/explosion.ts      the 8-bit explosion when a draft is lost
-src/icons.ts          favicons (inlined, so the build stays one file)
-src/assets/           logo (96×96, shown at 2×), defused bomb, favicons
-src/spell/            tokenizer, typo-aware ranking, nspell checker, lazy dictionary loader
-src/review/           Fix typos: review model (decisions, undo, apply) and keyboard overlay
-src/commandBar.ts     the Done screen's command bar: shortcuts, typo counts, auto-fix preview
-src/storage.ts        localStorage helpers, completed-draft safety net, personal dictionary
-src/stats.ts          history, streak, weekly words
-src/settings.ts       defaults, limits, persistence
-src/account.ts        optional sign-in: the account spot on the start page
-src/sync.ts           stats sync: pulls the account's runs, merges by id, uploads this device's
-src/ids.ts            run ids (random, or stable ones for records saved before ids existed)
-shared/google.ts      Google client ID and sign-in origins (used by the app and the Worker)
-shared/runs.ts        the synced run format, its limits and validation (used by the app and the Worker)
-worker/               the Worker: /api routes, sign-in with Google (oauth.ts), sessions, accounts, runs, Drive tokens (drive.ts, crypto.ts); tests in worker/test
-migrations/           D1 database schema (SQL migrations)
-src/prompts.json      essay prompts
-tests/                unit tests (Vitest)
-e2e/                  browser tests (Playwright)
-TESTING.md            manual test checklist
-design/               the original logo artwork the pixel assets were made from
+index.html              all four screens (setup, writing, lost, complete) and the Fix typos overlay
+src/main.ts             startup: builds the screens, connects them, shows the first one
+src/app/dom.ts          DOM helpers shared by the screens ($, show, reduced motion)
+src/setup/              the start page (screen.ts), settings (defaults, limits, persistence), essay prompts
+src/writing/            the writing and lost screens (screen.ts), and what they use:
+                          session.ts    session state: ready → writing → lost | won
+                          idleTimer.ts  100 ms idle polling, warning level, timeout
+                          hardcore.ts   forward-only rules and the input guard
+                          editor.ts     writing surface, danger fade, hide-text view
+                          progress.ts   progress bar and status line
+                          explosion.ts  the 8-bit explosion when a draft is lost
+src/done/               the Done screen (screen.ts), and its parts:
+                          typos.ts      spellcheck counts, Auto-fix with undo, opening the review
+                          drive.ts      Save to Drive: saving, choosing a folder, connecting Drive
+                          commandBar.ts the command bar: shortcuts, typo counts, auto-fix preview
+                          export.ts     copy, download, filenames
+src/review/             Fix typos: review model (decisions, undo, apply) and keyboard overlay
+src/spell/              tokenizer, typo-aware ranking, nspell checker, lazy dictionary loader
+src/drive/              Google Drive: REST calls, chosen folder, app folder fallback (api.ts); access
+                        tokens from the Worker or Google's popup, and the folder Picker (auth.ts)
+src/account/            optional sign-in: the account spot (account.ts) and stats sync (sync.ts)
+src/stats/              history, streak, weekly words (stats.ts); run ids (ids.ts)
+src/lib/                shared helpers: paragraph editor and caret (richtext.ts), text, localStorage
+                        (storage.ts), fullscreen, favicons (icons.ts, inlined so the build stays one file)
+src/assets/             logo (96×96, shown at 2×), defused bomb, favicons
+shared/google.ts        Google client ID and sign-in origins (used by the app and the Worker)
+shared/runs.ts          the synced run format, its limits and validation (used by the app and the Worker)
+worker/                 the Worker: /api routes, sign-in with Google (oauth.ts), sessions, accounts, runs, Drive tokens (drive.ts, crypto.ts); tests in worker/test
+migrations/             D1 database schema (SQL migrations)
+tests/                  unit tests (Vitest)
+e2e/                    browser tests (Playwright)
+TESTING.md              manual test checklist
+design/                 the original logo artwork the pixel assets were made from
 ```
 
 ## License

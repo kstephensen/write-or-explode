@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, loadSettings, normalizeSettings, saveSettings } from "../src/settings";
+import { DEFAULT_SETTINGS, loadSettings, normalizeSettings, saveSettings } from "../src/setup/settings";
 
 describe("normalizeSettings", () => {
   it("returns defaults for garbage", () => {

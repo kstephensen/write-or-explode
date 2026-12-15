@@ -1,7 +1,7 @@
 import { newId, stableId } from "./ids";
-import type { GoalType } from "./settings";
-import { readJSON, writeJSON } from "./storage";
-import { isoDate } from "./text";
+import type { GoalType } from "../setup/settings";
+import { readJSON, writeJSON } from "../lib/storage";
+import { isoDate } from "../lib/text";
 
 export interface SessionRecord {
   /** UUID. Records saved before ids existed get a stable one the first time they're loaded. */

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { richEditable } from "../src/editor";
-import { HardcoreGuard, shouldBlockInput, shouldBlockKey, textareaEditable, type KeyLike } from "../src/hardcore";
-import { readText, renderText } from "../src/richtext";
+import { richEditable } from "../src/writing/editor";
+import { HardcoreGuard, shouldBlockInput, shouldBlockKey, textareaEditable, type KeyLike } from "../src/writing/hardcore";
+import { readText, renderText } from "../src/lib/richtext";
 
 const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({
   key: k,

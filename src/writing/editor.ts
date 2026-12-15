@@ -4,8 +4,8 @@
  * guard attaches here.
  */
 import { HardcoreGuard, type Editable } from "./hardcore";
-import { caretAtEnd, caretToEnd, plainTextBehaviour, readText, renderText, typewriter } from "./richtext";
-import { visibleTail } from "./text";
+import { caretAtEnd, caretToEnd, plainTextBehaviour, readText, renderText, typewriter } from "../lib/richtext";
+import { visibleTail } from "../lib/text";
 
 /** Editable adapter for a paragraph contenteditable. */
 export function richEditable(el: HTMLElement): Editable {

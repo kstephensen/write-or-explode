@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { CommandBar, isMac, isMod, keyLabel, MESSAGE_MS } from "../src/commandBar";
+import { CommandBar, isMac, isMod, keyLabel, MESSAGE_MS } from "../src/done/commandBar";
 
 describe("command bar keys", () => {
   it("labels shortcuts for the platform", () => {

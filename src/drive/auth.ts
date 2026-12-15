@@ -6,7 +6,7 @@
  *
  * The token lives in memory only, until it expires or the page reloads.
  */
-import { APP_ID, DRIVE_SCOPE, type DriveFolder } from "./drive";
+import { APP_ID, DRIVE_SCOPE, type DriveFolder } from "./api";
 
 export const GIS_SRC = "https://accounts.google.com/gsi/client";
 export const GAPI_SRC = "https://apis.google.com/js/api.js";

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { caretAtEnd, caretOffset, caretToEnd, isCanonical, normalize, readText, renderText, setCaret } from "../src/richtext";
+import { caretAtEnd, caretOffset, caretToEnd, isCanonical, normalize, readText, renderText, setCaret } from "../src/lib/richtext";
 
 let root: HTMLDivElement;
 beforeEach(() => {

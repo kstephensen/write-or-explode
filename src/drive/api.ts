@@ -5,11 +5,11 @@
  * and the folders you pick for it. No DOM and no Google scripts here (see
  * google.ts), and fetch and storage are passed in, so this is easy to test.
  */
-import { readJSON, remove, writeJSON } from "./storage";
+import { readJSON, remove, writeJSON } from "../lib/storage";
 
-export { DRIVE_SCOPE } from "../shared/google";
+export { DRIVE_SCOPE } from "../../shared/google";
 /** OAuth web client ID. Public: it's sent to Google in the browser anyway. */
-export { GOOGLE_CLIENT_ID as CLIENT_ID } from "../shared/google";
+export { GOOGLE_CLIENT_ID as CLIENT_ID } from "../../shared/google";
 /** Cloud project number, used as the Picker's app ID. Public. */
 export const APP_ID = "82995712065";
 export const APP_FOLDER_NAME = "Write or Explode";
