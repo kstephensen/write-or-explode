@@ -2,15 +2,16 @@
  * Startup: build the screens, connect them, and show the first one.
  *
  * Each screen lives in its own module and never imports another screen; they talk through
- * the callbacks given here. Order matters: several screens add capture-phase keydown handlers
- * to `document`, which run in the order they're added. The start page's Enter comes first,
- * then the Fix typos review's keys (created inside the Done screen), then the Done screen's
- * shortcuts. The writing screen's keep-focus handler and the F key here run after them.
+ * the callbacks given here. The home page is the writing screen before its first keystroke, with
+ * the setup module's settings bar and prompt around the draft. Order matters: several screens
+ * add capture-phase keydown handlers to `document`, which run in the order they're added: the
+ * Fix typos review's keys (created inside the Done screen), then the Done screen's shortcuts.
+ * The writing screen's keep-focus handler and the F key here run after them.
  */
 import "./styles.css";
 import { initAccount } from "./account/account";
 import { initSync } from "./account/sync";
-import { $, show } from "./app/dom";
+import { $ } from "./app/dom";
 import { createDoneScreen } from "./done/screen";
 import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./lib/fullscreen";
 import { installIcons } from "./lib/icons";
@@ -24,21 +25,36 @@ migrateLegacyKeys();
 // Paragraphs in both editors (writing and Done) are <div>s.
 initEditing();
 
-const setup = createSetupScreen({ onStart: (s) => writing.start(s) });
+const setup = createSetupScreen({
+  onChange: (s) => writing.retune(s),
+  focusDraft: () => writing.focus(),
+});
 const writing = createWritingScreen({
   settings: () => setup.settings(),
+  onBegin: () => setup.begin(),
+  onReady: () => setup.unlock(),
   onWin: (d) => done.show(d, { exported: false, focusEnd: true }),
-  onChangeSettings: () => setup.openSettings(),
 });
-const done = createDoneScreen({ onNewDraft: () => setup.startNewDraft() });
+const done = createDoneScreen({
+  onNewDraft: () => {
+    setup.clearPrompt();
+    writing.start(setup.settings());
+  },
+});
 
 // ---------- Fullscreen ----------
 
 const btnFullscreen = $<HTMLButtonElement>("#btn-fullscreen");
-btnFullscreen.hidden = !fullscreenSupported();
+// An icon at the end of the settings bar: corners out to enter, corners in to leave.
+const FULLSCREEN_PATHS = { enter: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", exit: "M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5" };
+btnFullscreen.closest<HTMLElement>(".config-fullscreen")!.hidden = !fullscreenSupported();
 btnFullscreen.addEventListener("click", () => void toggleFullscreen());
 onFullscreenChange(() => {
-  btnFullscreen.textContent = isFullscreen() ? "Exit full screen" : "Full screen";
+  const on = isFullscreen();
+  const label = on ? "Exit full screen" : "Full screen";
+  btnFullscreen.setAttribute("aria-label", label);
+  btnFullscreen.parentElement!.dataset.tip = label;
+  btnFullscreen.querySelector("path")!.setAttribute("d", on ? FULLSCREEN_PATHS.exit : FULLSCREEN_PATHS.enter);
 });
 
 // F toggles fullscreen outside the writing screen, when not typing in a field.
@@ -66,4 +82,4 @@ void initAccount($("#account")).then(() => done.accountSettled());
 setup.render();
 const saved = loadCompletedDraft();
 if (saved) done.show(saved, { exported: false });
-else show("setup");
+else writing.start(setup.settings());

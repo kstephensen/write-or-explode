@@ -134,8 +134,8 @@ test.describe("scrolling while editing", () => {
     const box = (await target.boundingBox())!;
     await page.mouse.click(box.x + 30, box.y + 8);
     await page.keyboard.type(" inserted words here");
-    // Allow sub-pixel rounding (seen on Linux); the bug this guards against was a jump of hundreds of px.
-    expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThanOrEqual(2);
+    // Allow a few px of rounding (the typewriter nudges 1–3px, by layout); the bug this guards against was a jump of hundreds of px.
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThanOrEqual(4);
     await expect(page.locator("#final")).toContainText("inserted words here");
   });
 

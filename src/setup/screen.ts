@@ -1,172 +1,164 @@
 /**
- * The start page: the prompt, the goal settings (folded away behind a one-line summary),
- * and the streak line. Starting a session is handed to `onStart`.
+ * The settings bar and the prompt on the home page (the writing screen before the first
+ * keystroke), plus the streak line. Every change is saved at once and handed to `onChange`,
+ * so the waiting session always matches the bar.
  */
 import { visibleHistory } from "../account/sync";
-import { $, prefersReducedMotion, show } from "../app/dom";
+import { $ } from "../app/dom";
 import { currentStreak, wordsThisWeek } from "../stats/stats";
 import prompts from "./prompts.json";
 import { goalAmount, LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
 
 export interface SetupScreenDeps {
-  /** Start writing with these settings (already saved). */
-  onStart: (s: Settings) => void;
+  /** The settings changed on the home page (already saved). */
+  onChange: (s: Settings) => void;
+  /** Put the caret back in the draft, e.g. after Random prompt or Enter in a field. */
+  focusDraft: () => void;
 }
 
 export interface SetupScreen {
-  /** Fill the form and the stats line from the saved settings and history. */
+  /** Fill the bar, the prompt and the stats line from the saved settings and history. */
   render(): void;
   /** The current settings. */
   settings(): Settings;
-  /** Show the start page with the settings unfolded. */
-  openSettings(): void;
-  /** A new piece starts from a blank prompt: clear the title and show the start page. */
-  startNewDraft(): void;
+  /** Writing has begun: read the prompt as it stands, lock it, and return the settings in force. */
+  begin(): Settings;
+  /** Back on the home page: the prompt is editable again and sized to its text. */
+  unlock(): void;
+  /** A new piece starts from a blank prompt. */
+  clearPrompt(): void;
   /** Redraw the streak line (stats sync calls this when runs arrive). */
   renderStats(): void;
 }
 
-const FOLD_MS = { open: 460, close: 420 }; // match --fold in styles.css
+/** "1–180", kept on one line (a word joiner on each side of the dash). */
+const range = (min: number, max: number) => `${min.toLocaleString()}\u2060–\u2060${max.toLocaleString()}`;
+
+/** One click each. Anything else in range goes in the "custom" field beside them. */
+const PRESETS = { minutes: [5, 10, 15, 30], words: [250, 500, 1000], grace: [3, 5, 10, 15] } as const;
 
 export function createSetupScreen(deps: SetupScreenDeps): SetupScreen {
   const form = $<HTMLFormElement>("#setup-form");
   const amountInput = $<HTMLInputElement>("#goal-amount");
   const graceInput = $<HTMLInputElement>("#grace");
-  const graceOut = $<HTMLOutputElement>("#grace-out");
   const hardcoreInput = $<HTMLInputElement>("#hardcore");
   const hideTextInput = $<HTMLInputElement>("#hide-text");
-  const titleInput = $<HTMLInputElement>("#title");
-  const goalHint = $("#goal-hint");
-  const adjustBtn = $<HTMLButtonElement>("#btn-adjust");
-  const settingsPanel = $("#settings");
+  const titleInput = $<HTMLTextAreaElement>("#title");
+  const goalPresets = $("#goal-presets");
+  const gracePresets = $("#grace-presets");
 
   let settings: Settings = loadSettings();
-  let scrollAnim = 0;
   let lastPrompt = -1;
+
+  /** The prompt is a one-line value in a textarea, so a long one wraps into view. Keep it to one line, sized to its text. */
+  function fitTitle(): void {
+    if (/[\r\n]/.test(titleInput.value)) titleInput.value = titleInput.value.replace(/\s*[\r\n]+\s*/g, " ");
+    if (CSS.supports("field-sizing", "content") || titleInput.closest("[hidden]")) return;
+    titleInput.style.height = "auto";
+    titleInput.style.height = `${titleInput.scrollHeight}px`;
+  }
+  titleInput.addEventListener("input", fitTitle);
+  window.addEventListener("resize", fitTitle);
 
   function selectedGoalType(): GoalType {
     const checked = form.querySelector<HTMLInputElement>('input[name="goalType"]:checked');
     return checked?.value === "words" ? "words" : "minutes";
   }
 
-  function syncGoalField(type: GoalType): void {
+  /** A radio styled as a chip, e.g. "15" or "5s". */
+  function presetChip(name: string, value: number, label: string): HTMLLabelElement {
+    const input = Object.assign(document.createElement("input"), { type: "radio", name, value: String(value) });
+    const text = Object.assign(document.createElement("span"), { textContent: label });
+    const chip = Object.assign(document.createElement("label"), { className: "chip" });
+    chip.append(input, text);
+    return chip;
+  }
+
+  /** Show presets for a value, ticking the one that matches; otherwise the custom field holds it. */
+  function renderPresets(
+    box: HTMLElement,
+    name: string,
+    values: readonly number[],
+    current: number,
+    custom: HTMLInputElement,
+    label: (n: number) => string,
+  ): void {
+    const key = values.join(",");
+    // Rebuild only when the set changes (minutes <-> words), so a focused chip keeps its focus.
+    if (box.dataset.values !== key) {
+      box.replaceChildren(...values.map((n) => presetChip(name, n, label(n))));
+      box.dataset.values = key;
+    }
+    box.querySelectorAll<HTMLInputElement>("input").forEach((r) => (r.checked = Number(r.value) === current));
+    const isCustom = !values.includes(current);
+    custom.value = isCustom ? String(current) : "";
+    custom.classList.toggle("on", isCustom);
+  }
+
+  function render(): void {
+    const type = settings.goalType;
+    form.querySelectorAll<HTMLInputElement>('input[name="goalType"]').forEach((r) => (r.checked = r.value === type));
     const lim = LIMITS[type];
     amountInput.min = String(lim.min);
     amountInput.max = String(lim.max);
     amountInput.step = type === "words" ? "50" : "1";
-    amountInput.value = String(type === "minutes" ? settings.minutes : settings.words);
-    goalHint.textContent = `${lim.min.toLocaleString()}–${lim.max.toLocaleString()} ${type}. ${
-      type === "minutes" ? "The clock starts with your first keystroke." : "Reach the count to finish."
-    }`;
-  }
-
-  function render(): void {
-    form.querySelectorAll<HTMLInputElement>('input[name="goalType"]').forEach((r) => {
-      r.checked = r.value === settings.goalType;
-    });
-    syncGoalField(settings.goalType);
-    graceInput.value = String(settings.graceSeconds);
-    graceOut.value = `${settings.graceSeconds}s`;
+    $("#goal-group").dataset.tip =
+      type === "minutes"
+        ? `How long to write. Or set your own, ${range(lim.min, lim.max)}\u00a0minutes.`
+        : `How many words to write. Or set your own, ${range(lim.min, lim.max)}.`;
+    renderPresets(goalPresets, "amountPreset", PRESETS[type], goalAmount(settings), amountInput, String);
+    graceInput.min = String(LIMITS.graceSeconds.min);
+    graceInput.max = String(LIMITS.graceSeconds.max);
+    renderPresets(gracePresets, "gracePreset", PRESETS.grace, settings.graceSeconds, graceInput, (n) => `${n}s`);
     hardcoreInput.checked = settings.hardcore;
     hideTextInput.checked = settings.hideText;
     titleInput.value = settings.title;
-    renderSummary();
+    fitTitle();
     renderStats();
   }
 
-  /** The settings in one line, e.g. "15 minutes · 5s grace · hardcore". */
-  function renderSummary(): void {
-    const s = settings;
-    const amount = goalAmount(s).toLocaleString();
-    const unit = s.goalType === "minutes" ? (s.minutes === 1 ? "minute" : "minutes") : "words";
-    const parts = [`${amount} ${unit}`, `${s.graceSeconds}s grace`];
-    if (s.hardcore) parts.push("hardcore");
-    if (s.hideText) parts.push("hidden text");
-    $("#setup-summary").textContent = parts.join(" · ");
+  /** A preset's value, or the custom field's if it has one. */
+  function chosen(presetName: string, custom: HTMLInputElement, fallback: number): number {
+    const typed = custom.value === "" ? NaN : Number(custom.value);
+    if (Number.isFinite(typed)) return typed;
+    const preset = form.querySelector<HTMLInputElement>(`input[name="${presetName}"]:checked`);
+    return preset ? Number(preset.value) : fallback;
   }
 
-  const settingsOpen = () => settingsPanel.classList.contains("open");
-
-  /**
-   * Fold the settings open or shut. The panel animates its height in CSS;
-   * here the page scrolls in step, so opening glides down to show all of it
-   * and closing glides back up to the top.
-   */
-  function setSettingsOpen(open: boolean, opts: { animate?: boolean } = {}): void {
-    settingsPanel.classList.toggle("open", open);
-    settingsPanel.inert = !open;
-    adjustBtn.setAttribute("aria-expanded", String(open));
-    adjustBtn.querySelector(".summary-edit")!.textContent = open ? "Done" : "Change";
-    if (opts.animate === false || $("#screen-setup").hidden) return;
-
-    const from = window.scrollY;
-    let to = 0;
-    if (open) {
-      // Where the page needs to be once the panel is fully open: its bottom just above the bottom bar.
-      const body = settingsPanel.querySelector<HTMLElement>(".settings-body")!;
-      const margin = parseFloat(getComputedStyle(body).marginTop) || 0;
-      const bodyBottom = settingsPanel.getBoundingClientRect().top + from + margin + body.offsetHeight + 24;
-      const barTop = $(".setup-bar").getBoundingClientRect().top || window.innerHeight;
-      to = Math.max(from, bodyBottom - barTop); // never scroll up when opening
-    }
-    glideTo(to, open);
+  /** Read the bar and the prompt into settings (clamped) and persist. */
+  function readSetup(): Settings {
+    const type = selectedGoalType();
+    settings = normalizeSettings({
+      ...settings,
+      goalType: type,
+      [type]: chosen("amountPreset", amountInput, settings[type]),
+      graceSeconds: chosen("gracePreset", graceInput, settings.graceSeconds),
+      hardcore: hardcoreInput.checked,
+      hideText: hideTextInput.checked,
+      title: titleInput.value.trim(),
+    });
+    saveSettings(settings);
+    return settings;
   }
 
-  /** Scroll the window to `to`, eased to match the panel's fold. Stops if the reader scrolls. */
-  function glideTo(to: number, opening: boolean): void {
-    cancelAnimationFrame(scrollAnim);
-    const from = window.scrollY;
-    if (Math.abs(to - from) < 2) return;
-    if (prefersReducedMotion()) {
-      requestAnimationFrame(() => window.scrollTo(0, to));
-      return;
-    }
-    const start = performance.now();
-    // Opening runs a touch behind the CSS curve, so the panel is always there to scroll to.
-    // Closing uses the panel's own ease-in-out, so they move together.
-    const ease = opening
-      ? (t: number) => 1 - Math.pow(1 - t, 3)
-      : (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    const duration = opening ? FOLD_MS.open : FOLD_MS.close;
-    const stop = () => cancelAnimationFrame(scrollAnim);
-    window.addEventListener("wheel", stop, { once: true, passive: true });
-    window.addEventListener("touchstart", stop, { once: true, passive: true });
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      window.scrollTo(0, from + (to - from) * ease(t));
-      if (t < 1) scrollAnim = requestAnimationFrame(step);
-    };
-    scrollAnim = requestAnimationFrame(step);
-  }
-
-  adjustBtn.addEventListener("click", (e) => {
-    const open = !settingsOpen();
-    setSettingsOpen(open);
-    // From the keyboard, carry on into the first setting. (On a phone that would pop the keyboard up.)
-    if (open && e.detail === 0) amountInput.focus({ preventScroll: true });
+  form.addEventListener("change", (e) => {
+    const target = e.target as HTMLInputElement;
+    // Picking a preset clears the custom field, so the preset counts.
+    if (target.name === "amountPreset") amountInput.value = "";
+    if (target.name === "gracePreset") graceInput.value = "";
+    // Each goal type keeps its own amount: switching shows the other one.
+    if (target.name === "goalType") settings = normalizeSettings({ ...settings, goalType: target.value });
+    else readSetup();
+    saveSettings(settings);
+    render(); // reflect clamping, and which preset is on
+    deps.onChange(settings);
   });
-
-  settingsPanel.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
+  // The prompt sits outside the form in the page (it's linked by form="setup-form"), so its events don't reach the form.
+  titleInput.addEventListener("change", () => readSetup());
+  form.addEventListener("submit", (e) => {
     e.preventDefault();
-    adjustBtn.focus({ preventScroll: true });
-    setSettingsOpen(false);
+    deps.focusDraft();
   });
-
-  // On the start page, Enter only ever starts writing: whatever has focus (Change,
-  // Random prompt, a setting), it never opens or toggles anything. Capture phase,
-  // so a focused button never sees it. Space and clicks still work as usual.
-  document.addEventListener(
-    "keydown",
-    (e) => {
-      if (e.key !== "Enter" || e.isComposing || e.repeat || $("#screen-setup").hidden) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      e.preventDefault();
-      e.stopPropagation();
-      form.requestSubmit();
-    },
-    true,
-  );
 
   function renderStats(): void {
     const el = $("#stats");
@@ -188,63 +180,46 @@ export function createSetupScreen(deps: SetupScreenDeps): SetupScreen {
     if (prompts.length > 1 && i === lastPrompt) i = (i + 1) % prompts.length;
     lastPrompt = i;
     titleInput.value = prompts[i];
+    fitTitle();
     readSetup();
+    deps.focusDraft(); // straight back to writing
   });
 
-  /** Read the form into settings (clamped) and persist. */
-  function readSetup(): Settings {
-    const type = selectedGoalType();
-    const amount = Number(amountInput.value);
-    settings = normalizeSettings({
-      ...settings,
-      goalType: type,
-      [type]: Number.isFinite(amount) && amountInput.value !== "" ? amount : settings[type],
-      graceSeconds: Number(graceInput.value),
-      hardcore: hardcoreInput.checked,
-      hideText: hideTextInput.checked,
-      title: titleInput.value.trim(),
-    });
-    saveSettings(settings);
-    return settings;
+  // Tooltips step aside once you type (say Enter from a custom field, on to the draft, with the
+  // mouse still resting on the bar) and come back when the mouse moves. Tab and the arrows keep
+  // them, so they still show for the setting you've moved to.
+  const NAV_KEYS = new Set(["Tab", "Shift", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+  let pointer = { x: -1, y: -1 };
+  document.addEventListener("keydown", (e) => {
+    if (!NAV_KEYS.has(e.key)) form.classList.add("tips-off");
+  });
+  document.addEventListener("mousemove", (e) => {
+    const moved = Math.abs(e.clientX - pointer.x) + Math.abs(e.clientY - pointer.y);
+    pointer = { x: e.clientX, y: e.clientY };
+    if (moved >= 4) form.classList.remove("tips-off");
+  });
+
+  function setLocked(locked: boolean): void {
+    titleInput.readOnly = locked;
+    titleInput.tabIndex = locked ? -1 : 0;
   }
-
-  form.addEventListener("change", (e) => {
-    const target = e.target as HTMLInputElement;
-    if (target.name === "goalType") {
-      // Remember the amount typed for the previous goal type before switching.
-      const prev: GoalType = target.value === "words" ? "minutes" : "words";
-      const amount = Number(amountInput.value);
-      settings = normalizeSettings({ ...settings, [prev]: amount, goalType: target.value });
-      syncGoalField(settings.goalType);
-    }
-    readSetup();
-    syncGoalField(settings.goalType); // reflect clamping
-    renderSummary();
-  });
-
-  graceInput.addEventListener("input", () => {
-    graceOut.value = `${graceInput.value}s`;
-  });
-
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    setSettingsOpen(false, { animate: false }); // the next visit starts tidy
-    deps.onStart(readSetup());
-  });
 
   return {
     render,
     settings: () => settings,
-    openSettings() {
-      render();
-      show("setup");
-      setSettingsOpen(true);
+    begin() {
+      setLocked(true);
+      return readSetup();
     },
-    startNewDraft() {
+    unlock() {
+      setLocked(false);
+      fitTitle();
+      renderStats(); // a run may have just ended
+    },
+    clearPrompt() {
       settings = { ...settings, title: "" };
       saveSettings(settings);
       render();
-      show("setup");
     },
     renderStats,
   };

@@ -344,7 +344,7 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
     // On the document, not the menu: Safari doesn't focus a clicked button, so keys go to <body>.
     const onEscape = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (root.closest("[hidden]")) return close(); // the start page is gone (writing began): let Esc through
+      if (root.closest("[hidden], [inert]")) return close(); // writing began and the page around it is gone: let Esc through
       e.preventDefault();
       e.stopPropagation();
       close();

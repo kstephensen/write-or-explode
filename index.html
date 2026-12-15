@@ -9,124 +9,63 @@
     <title>Write or Explode</title>
   </head>
   <body>
-    <!-- Setup -->
-    <section id="screen-setup" class="screen" data-screen="setup">
-      <div class="column setup">
-        <header class="masthead">
-          <img class="logo" src="./src/assets/logo.png" width="96" height="96" alt="" />
-          <h1>Write or Explode</h1>
-          <p class="tagline">Write forward. Don’t stop. Edit later.</p>
-        </header>
-
-        <form id="setup-form" class="setup-form" autocomplete="off" novalidate>
-          <div class="prompt-field">
-            <input
-              id="title"
-              name="title"
-              type="text"
-              maxlength="200"
-              placeholder="What are you writing about?"
-              aria-label="Prompt or title (optional)"
-            />
-            <button id="btn-prompt" type="button" class="cmd" title="Fill in a random prompt">Random prompt</button>
-          </div>
-
-          <div class="start-row">
-            <button type="submit" class="btn btn-primary btn-start">Start writing<kbd class="key" aria-hidden="true">↵</kbd></button>
-            <button id="btn-adjust" type="button" class="setup-summary" aria-expanded="false" aria-controls="settings">
-              <span id="setup-summary"></span>
-              <span class="summary-edit">Change</span>
-            </button>
-          </div>
-
-          <div id="settings" class="settings" inert>
-            <div class="settings-clip">
-              <div class="settings-body">
-                <fieldset class="setting">
-                  <legend>Goal</legend>
-                  <div class="setting-body">
-                    <div class="goal-row">
-                      <input id="goal-amount" name="amount" type="number" inputmode="numeric" required aria-label="Goal amount" />
-                      <div class="segmented" role="radiogroup" aria-label="Goal type">
-                        <label><input type="radio" name="goalType" value="minutes" /><span>minutes</span></label>
-                        <label><input type="radio" name="goalType" value="words" /><span>words</span></label>
-                      </div>
-                    </div>
-                    <p class="hint" id="goal-hint"></p>
-                  </div>
-                </fieldset>
-
-                <div class="setting">
-                  <label for="grace">Grace</label>
-                  <div class="setting-body">
-                    <div class="grace-row">
-                      <input id="grace" name="grace" type="range" min="3" max="15" step="1" />
-                      <output id="grace-out" for="grace"></output>
-                    </div>
-                    <p class="hint">Stop typing this long and the draft is deleted.</p>
-                  </div>
-                </div>
-
-                <div class="setting">
-                  <span class="setting-label" aria-hidden="true">Rules</span>
-                  <div class="setting-body toggles">
-                    <label class="toggle">
-                      <input id="hardcore" name="hardcore" type="checkbox" />
-                      <span class="toggle-text"><strong>Hardcore</strong> No backspace, no arrows, no paste, no going back.</span>
-                    </label>
-                    <label class="toggle">
-                      <input id="hide-text" name="hideText" type="checkbox" />
-                      <span class="toggle-text"><strong>Hide text</strong> Show only the line you’re on.</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </form>
-
-        <section class="about" aria-labelledby="about-h">
-          <h2 id="about-h">About Write or Explode</h2>
-          <p>
-            Write or Explode is a free writing app for first drafts. Set a goal in words or minutes and keep typing.
-            Stop for longer than your grace period and the draft is deleted. You don’t need an account.
-          </p>
-          <p>
-            Your writing stays with you. Drafts are kept in your browser, and we never see or store what you write.
-          </p>
-          <h3>How it uses Google (optional)</h3>
-          <ul>
-            <li>
-              <strong>Sign in with Google</strong> uses your name, email address and profile picture to sync your
-              streaks and writing stats across devices. It never stores your text.
-            </li>
-            <li>
-              <strong>Save to Drive</strong> asks for the <code>drive.file</code> permission to save finished drafts as
-              Google Docs in a folder you choose. The app can see only the files it created.
-            </li>
-          </ul>
-          <p class="legal"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>
-        </section>
-      </div>
-
-      <footer class="command-bar setup-bar" aria-label="More">
-        <div class="bar-inner">
-          <div class="bar-row">
-            <p id="stats" class="stats" hidden></p>
-            <div id="account" class="account" hidden></div>
-            <button id="btn-fullscreen" type="button" class="cmd" title="Full screen (F)">Full screen</button>
-          </div>
-        </div>
-      </footer>
-    </section>
-
-    <!-- Writing -->
-    <section id="screen-writing" class="screen screen-writing" data-screen="writing" hidden>
+    <!-- Write: the home page. Settings sit around the page until the first keystroke, then fade away. -->
+    <section id="screen-writing" class="screen screen-writing" data-screen="writing" data-phase="ready">
       <div class="progress" role="progressbar" aria-label="Progress toward goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div id="progress-fill" class="progress-fill"></div>
       </div>
+
+      <header class="chrome chrome-top">
+        <div class="brand">
+          <img class="logo" src="./src/assets/logo.png" width="96" height="96" alt="" />
+          <h1>Write or Explode</h1>
+        </div>
+
+        <form id="setup-form" class="config" autocomplete="off" novalidate aria-label="Settings">
+          <fieldset class="config-group" aria-label="Rules">
+            <label class="chip" data-tip="No backspace, arrows or paste. No going back.">
+              <input id="hardcore" name="hardcore" type="checkbox" /><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>hardcore</span>
+            </label>
+            <label class="chip" data-tip="Show only the line you’re on.">
+              <input id="hide-text" name="hideText" type="checkbox" /><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.2-5.5 9-5.5 9 5.5 9 5.5-3.2 5.5-9 5.5S3 12 3 12z" /><circle cx="12" cy="12" r="2.5" /><path d="M4 4l16 16" /></svg>hide text</span>
+            </label>
+          </fieldset>
+
+          <fieldset class="config-group" aria-label="Grace period" data-tip="Stop typing this long and the draft is deleted. Or set your own, 3&#8288;–&#8288;15&nbsp;s.">
+            <span class="config-label" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3v2.5a4 4 0 0 0 1.6 3.2L12 10.5l2.4-1.8A4 4 0 0 0 16 5.5V3M8 21v-2.5a4 4 0 0 1 1.6-3.2l2.4-1.8 2.4 1.8a4 4 0 0 1 1.6 3.2V21" /></svg>grace</span>
+            <span id="grace-presets" class="config-presets"></span>
+            <input id="grace" class="chip chip-input" name="grace" type="number" inputmode="numeric" placeholder="custom" aria-label="Custom grace period, in seconds" />
+          </fieldset>
+
+          <fieldset class="config-group" aria-label="Goal type">
+            <label class="chip" data-tip="Write for a set time."><input type="radio" name="goalType" value="minutes" /><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>minutes</span></label>
+            <label class="chip" data-tip="Write to a word count."><input type="radio" name="goalType" value="words" /><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" /></svg>words</span></label>
+          </fieldset>
+
+          <fieldset id="goal-group" class="config-group" aria-label="Goal">
+            <span id="goal-presets" class="config-presets"></span>
+            <input id="goal-amount" class="chip chip-input" name="amount" type="number" inputmode="numeric" placeholder="custom" aria-label="Custom goal" />
+          </fieldset>
+
+          <div class="config-group config-fullscreen" data-tip="Full screen">
+            <button id="btn-fullscreen" type="button" class="chip-button" aria-label="Full screen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg></button>
+          </div>
+        </form>
+      </header>
+
       <div class="column writing">
-        <p id="session-title" class="session-title" hidden></p>
+        <div class="prompt-field">
+          <textarea
+            id="title"
+            name="title"
+            form="setup-form"
+            rows="1"
+            maxlength="200"
+            placeholder="What are you writing about? (optional)"
+            aria-label="Prompt or title (optional)"
+          ></textarea>
+          <button id="btn-prompt" type="button" class="cmd chrome" title="Fill in a random prompt">Random prompt</button>
+        </div>
         <div
           id="editor"
           class="editor empty"
@@ -141,7 +80,30 @@
         ></div>
         <p id="tail" class="tail" aria-hidden="true" hidden></p>
       </div>
+
       <footer id="status" class="status" aria-live="off"></footer>
+
+      <footer class="command-bar setup-bar chrome chrome-bottom" aria-label="More">
+        <div class="bar-inner">
+          <section id="about" class="about" aria-label="About Write or Explode">
+            <p>
+              A free app for first drafts. Set a goal and keep typing. Stop longer than your grace period and the draft
+              is deleted. Your writing stays in your browser; we never see it.
+            </p>
+            <p>
+              Signing in with Google is optional. It uses your name, email and photo to sync your streak, never your
+              text. Save to Drive puts finished drafts in a Drive folder you pick, and can see only the files it made.
+            </p>
+          </section>
+          <div class="bar-row">
+            <p class="legal"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
+            <div class="bar-end">
+              <p id="stats" class="stats" hidden></p>
+              <div id="account" class="account" hidden></div>
+            </div>
+          </div>
+        </div>
+      </footer>
     </section>
 
     <!-- Lost -->
@@ -151,7 +113,6 @@
         <p id="lost-detail" class="lost-detail"></p>
         <div class="actions">
           <button id="btn-restart" type="button" class="btn btn-primary">Start again</button>
-          <button id="btn-lost-settings" type="button" class="btn btn-quiet">Change settings</button>
         </div>
       </div>
     </section>

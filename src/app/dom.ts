@@ -1,6 +1,6 @@
 /** DOM helpers shared by the screens. */
 
-export type ScreenName = "setup" | "writing" | "lost" | "complete";
+export type ScreenName = "writing" | "lost" | "complete";
 
 /** The element for `sel`. The page always has it (index.html), so this never returns null. */
 export const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;

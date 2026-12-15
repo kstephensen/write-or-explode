@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { ADA, stub } from "./api";
-import { cmd, expectText } from "./helpers";
+import { cmd, expectHome, expectText } from "./helpers";
 import { expect, test, type Page } from "./test";
 
 /**
@@ -409,7 +409,7 @@ test("the new-draft card offers Drive: it saves, then starts a new draft", async
   await expect(card).toContainText("hasn’t been copied, downloaded or saved to Drive yet");
   await expect(cmd(page, "drive-new")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+Shift+S");
-  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+  await expectHome(page);
   expect(uploads(requests)).toHaveLength(1);
   expect(await storedDraft(page)).toBeNull();
 });
@@ -510,7 +510,7 @@ test.describe("signed in", () => {
       } else {
         // The start page shows for a moment while the page loads: wait for the save itself.
         await expect.poll(() => uploads(requests).length).toBe(1);
-        await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+        await expectHome(page);
         await expect(page.locator("#screen-complete")).toBeHidden();
       }
       const [start] = api.authStarts();

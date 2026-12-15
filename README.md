@@ -13,7 +13,7 @@ Write or Explode separates drafting from editing, and it only does the drafting.
 
 ## How it works
 
-1. **Start:** type an optional prompt or title (or take a **Random prompt**) and press Enter, or **Start writing**. The settings sit in one line beside the button, such as *15 minutes · 5s grace · hardcore*. Click **Change** to set the goal (1–180 minutes or 50–5,000 words), the grace period (3–15 s), Hardcore mode and Hide text. Your last settings are remembered.
+1. **Start:** the home page is the writing page, with the caret already in an empty draft. Just start typing. Above it is a bar of settings, each one click, with a short tooltip on hover: **hardcore** and **hide text**, a **grace** period (3, 5, 10 or 15 s, or any 3–15 s in the pencil field), **minutes** or **words**, a goal (5, 10, 15 or 30 minutes or 250, 500 or 1,000 words, or any 1–180 minutes or 50–5,000 words in the pencil field), and **full screen**. Above the draft is an optional prompt or title (or take a **Random prompt**; Enter goes on to the draft). Along the bottom is a short note on what the app is and how it uses Google, then Privacy and Terms on the left and your streak and account on the right. The first keystroke fades all of that out. Your last settings are remembered.
 2. **Write:** a dark, full-screen page. The clock starts with your first keystroke. Press Enter for a new paragraph, and each paragraph gets a small gap after it, like "space after paragraph" in Word or Docs. The line you're typing stays at a steady height on screen.
 3. **Warning:** after 40% of the grace period with no typing, the text fades toward red. Typing again restores it instantly.
 4. **Lose:** when the grace period runs out, the draft blows up in a short 8-bit explosion (skipped if your system asks for reduced motion) and is deleted. It's held only in memory and can't be recovered. You'll see *Gone. Start again.*
@@ -62,7 +62,7 @@ After the last word it goes straight back to the draft and shows what changed.
 
 A misspelling that appears several times is one step, and the fix changes every occurrence with matching capitals (*Teh* → *The*). It runs offline with no AI. It uses [nspell](https://github.com/wooorm/nspell) with the Hunspell en-US dictionary, plus one-edit candidates and a ranking that favours typing slips: swapped letters, a doubled or dropped letter, a neighbouring key, and two words run together (*andthe* → *and the*), and a space typed in the wrong place (*kindo f* → *kind of*, *th e* → *the*). It can't catch typos that are real words, such as *form* for *from*.
 
-**Stats:** session history stays in `localStorage`. The start page shows your daily streak and the words kept this week. A run counts on the day it was written, in the writer's own timezone.
+**Stats:** session history stays in `localStorage`. The home page shows your daily streak and the words kept this week. A run counts on the day it was written, in the writer's own timezone.
 
 ## Google Drive
 
@@ -78,7 +78,7 @@ A misspelling that appears several times is one step, and the fix changes every 
 
 ## Accounts
 
-Accounts are optional. **Sign in** in the bar at the bottom of the start page takes you to Google and back. Your streak and stats follow you across devices, and Save to Drive works without a Google window. The first time you sign in on a device, the stats already on it (from while you were signed out) are added to your account. Everything works the same without an account, and drafts never leave your device.
+Accounts are optional. **Sign in** in the bar at the bottom of the home page takes you to Google and back. Your streak and stats follow you across devices, and Save to Drive works without a Google window. The first time you sign in on a device, the stats already on it (from while you were signed out) are added to your account. Everything works the same without an account, and drafts never leave your device.
 
 - **How it works:** a full-page trip, no popup. The Worker sends you to Google (`/api/auth/google`) asking for `openid email profile` and `drive.file` on one consent screen, with a state cookie against forged sign-ins. Google sends you back to `/api/auth/google/callback` with a one-time code, which the Worker exchanges for your verified identity and a refresh token for Drive. Nothing loads from Google in the page.
 - **What's stored:** your Google account id, email, name and profile picture, a sign-in session (only a hash of its token), Google's refresh token for Drive (encrypted with AES-256-GCM, never sent to the browser), and one row per finished or exploded run: when it ended, its local date, the goal, the word count, and whether you made it. Nothing you write is stored, not even titles.
@@ -178,7 +178,7 @@ To launch on boot, add the two commands to a script and run it from your desktop
 index.html              all four screens (setup, writing, lost, complete) and the Fix typos overlay
 src/main.ts             startup: builds the screens, connects them, shows the first one
 src/app/dom.ts          DOM helpers shared by the screens ($, show, reduced motion)
-src/setup/              the start page (screen.ts), settings (defaults, limits, persistence), essay prompts
+src/setup/              the home page's settings bar and prompt (screen.ts), settings (defaults, limits, persistence), essay prompts
 src/writing/            the writing and lost screens (screen.ts), and what they use:
                           session.ts    session state: ready → writing → lost | won
                           idleTimer.ts  100 ms idle polling, warning level, timeout

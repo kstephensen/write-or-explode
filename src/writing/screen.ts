@@ -1,7 +1,9 @@
 /**
- * The writing screen and the lost screen: the session loop (idle timer, progress, goal check),
- * keeping focus in the draft, and the two endings. Losing blows the draft up and shows "Gone";
- * winning hands the finished draft to `onWin`.
+ * The writing screen and the lost screen. The writing screen is also the home page: before the
+ * first keystroke ("ready") the settings bar, prompt and small print sit around the empty draft;
+ * the first keystroke fades them out ("writing") and starts the session loop (idle timer,
+ * progress, goal check). Losing blows the draft up and shows "Gone"; winning hands the finished
+ * draft to `onWin`.
  */
 import { recordRun } from "../account/sync";
 import { $, show } from "../app/dom";
@@ -17,28 +19,42 @@ import { Session } from "./session";
 export interface WritingScreenDeps {
   /** The current settings, for Start again on the lost screen. */
   settings: () => Settings;
+  /** The first keystroke: lock the prompt and return the settings in force (with the prompt as it stands). */
+  onBegin: () => Settings;
+  /** The home page is showing again, waiting for the first keystroke. */
+  onReady: () => void;
   /** The goal was met: the draft is done. The writing screen has already let go of it. */
   onWin: (draft: CompletedDraft) => void;
-  /** Change settings, from the lost screen. */
-  onChangeSettings: () => void;
 }
 
 export interface WritingScreen {
-  /** Start a new session with `s` and show the writing screen. */
-  start(s: Settings): void;
+  /** Show the home page with an empty draft and a session ready to start on the first keystroke. */
+  start(s: Settings, opts?: { focus?: boolean }): void;
+  /** The settings changed on the home page: update the waiting session (no-op once writing has begun). */
+  retune(s: Settings): void;
+  /** Put the caret in the draft. */
+  focus(): void;
 }
 
 export function createWritingScreen(deps: WritingScreenDeps): WritingScreen {
   const screen = $("#screen-writing");
   const editor = new Editor($("#editor"), screen, $("#tail"));
   const progress = new ProgressView($(".progress"), $("#progress-fill"), $("#status"));
-  const sessionTitle = $("#session-title");
   let session: Session | null = null;
   let timer: IdleTimer | null = null;
   let typingTimeout: ReturnType<typeof setTimeout> | undefined;
   let lastPointer = { x: -1, y: -1 };
 
-  function start(s: Settings): void {
+  /**
+   * "ready": the home page, with the settings, prompt and small print around the empty draft.
+   * "writing": after the first keystroke, all of that fades out (CSS) and can't be reached.
+   */
+  function setPhase(phase: "ready" | "writing"): void {
+    screen.dataset.phase = phase;
+    screen.querySelectorAll<HTMLElement>(".chrome").forEach((el) => (el.inert = phase === "writing"));
+  }
+
+  function start(s: Settings, opts: { focus?: boolean } = {}): void {
     timer?.stop();
     session = new Session(s);
     timer = new IdleTimer({
@@ -54,10 +70,10 @@ export function createWritingScreen(deps: WritingScreenDeps): WritingScreen {
     editor.setHardcore(s.hardcore);
     editor.setHideText(s.hideText);
     progress.render(session);
-    sessionTitle.textContent = s.title;
-    sessionTitle.hidden = !s.title;
+    setPhase("ready");
     show("writing");
-    editor.focus();
+    deps.onReady();
+    if (opts.focus !== false) editor.focus();
   }
 
   /** Per-tick refresh while writing (progress, goal check). */
@@ -74,7 +90,11 @@ export function createWritingScreen(deps: WritingScreenDeps): WritingScreen {
   editor.el.addEventListener("input", () => {
     if (!session?.active || !timer) return;
     if (!editor.guard.enforce()) return; // hardcore: a backwards edit was reverted
-    if (session.phase === "ready") timer.start();
+    if (session.phase === "ready") {
+      timer.start();
+      session.settings.title = deps.onBegin().title; // the prompt as it stands when writing starts
+      setPhase("writing");
+    }
     const value = editor.value;
     session.input(value);
     timer.poke();
@@ -84,19 +104,37 @@ export function createWritingScreen(deps: WritingScreenDeps): WritingScreen {
     tick();
   });
 
-  // Keep focus in the editor: clicks elsewhere on the writing screen, or
-  // keystrokes while focus has wandered, go back to the draft.
+  const isField = (t: Element) => !!t.closest("textarea, input[type=number], [contenteditable]");
+
+  // Keep focus in the editor: clicks elsewhere on the page, or keystrokes while
+  // focus has wandered, go back to the draft. Before the first keystroke the
+  // settings, the prompt and the links still take their own clicks and keys.
   screen.addEventListener("mousedown", (e) => {
-    if (!editor.el.contains(e.target as Node) && session?.active) {
-      e.preventDefault();
-      editor.focus();
-    }
+    const t = e.target as HTMLElement;
+    if (!session?.active || editor.el.contains(t)) return;
+    if (session.phase === "ready" && t.closest(".chrome, .prompt-field")) return;
+    e.preventDefault();
+    editor.focus();
   });
   document.addEventListener("keydown", (e) => {
-    if (session?.active && document.activeElement !== editor.el && !screen.hidden) {
+    if (!session?.active || screen.hidden || document.activeElement === editor.el) return;
+    if (session.phase === "ready") {
+      const t = e.target as HTMLElement;
+      if (e.key === "Enter" && !e.isComposing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (t.closest("button, a")) return; // Enter presses it
+        // Enter in the prompt, a custom field or on a setting: on to the draft (blurring commits the field).
+        e.preventDefault();
+        editor.focus();
+        return;
+      }
+      if (isField(t) || t.closest(".account-menu")) return;
+      // Tab, arrows and Space work the settings; a letter starts writing.
+      if (e.key.length !== 1 || e.key === " " || e.metaKey || e.ctrlKey || e.altKey) return;
       editor.focus();
-      if (editor.guard.active && e.key.length !== 1 && e.key !== "Enter") e.preventDefault();
+      return;
     }
+    editor.focus();
+    if (editor.guard.active && e.key.length !== 1 && e.key !== "Enter") e.preventDefault();
   });
 
   // Moving the mouse briefly reveals the cursor again. Safari fires synthetic
@@ -167,7 +205,12 @@ export function createWritingScreen(deps: WritingScreenDeps): WritingScreen {
   }
 
   $("#btn-restart").addEventListener("click", () => start(deps.settings()));
-  $("#btn-lost-settings").addEventListener("click", () => deps.onChangeSettings());
 
-  return { start };
+  return {
+    start,
+    retune(s) {
+      if (session?.phase === "ready") start(s, { focus: false });
+    },
+    focus: () => editor.focus(),
+  };
 }

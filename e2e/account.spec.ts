@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ADA, stub, type Api } from "./api";
-import { editor, open } from "./helpers";
+import { editor, expectHome, open } from "./helpers";
 
 // Google and the API are both stubbed (e2e/api.ts): these tests never call Google or a real Worker.
 
@@ -108,18 +108,18 @@ for (const [name, api] of [
 ] as [string, Api][]) {
   test(`no account spot when ${name}, and writing works as usual`, async ({ page }) => {
     await open(page, { beforeLoad: stub(api).setup });
-    await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+    await expectHome(page);
     await page.waitForLoadState("networkidle");
     await expect(account(page)).toBeHidden();
-    await page.getByRole("button", { name: "Start writing" }).click();
-    await expect(editor(page)).toBeVisible();
+    await page.keyboard.type("Hi");
+    await expect(page.locator("#screen-writing")).toHaveAttribute("data-phase", "writing");
   });
 }
 
-test("Enter on the account button still starts writing, and the spot is gone while writing", async ({ page }) => {
+test("a letter typed on the account button starts writing, and the spot is gone while writing", async ({ page }) => {
   await open(page, { beforeLoad: stub({ me: { status: 200, body: { user: ADA } } }).setup });
   await account(page).getByRole("button", { name: /Ada/ }).focus();
-  await page.keyboard.press("Enter");
-  await expect(editor(page)).toBeVisible();
+  await page.keyboard.type("T");
+  await expect(editor(page)).toHaveText("T");
   await expect(account(page)).toBeHidden();
 });

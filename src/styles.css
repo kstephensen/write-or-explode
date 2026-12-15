@@ -66,222 +66,380 @@ textarea {
   max-width: var(--measure);
 }
 
-/* ---------- Setup ---------- */
+/* ---------- Home: the writing page before the first keystroke ---------- */
 
-/* One job: start writing. The settings have good defaults and fold away
-   into a one-line summary until you want to change them. */
-.setup {
-  max-width: 36rem;
-  padding-bottom: 4rem; /* clear the bottom bar */
+/* The header, settings bar, Random prompt and small print sit around the empty
+   draft. On the first keystroke they fade out (data-phase="writing") and go
+   inert, but keep their space, so the draft doesn't move. */
+.chrome {
+  transition:
+    opacity 0.4s ease,
+    visibility 0s;
 }
 
-.masthead h1 {
-  font-size: 2.6rem;
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  margin: 0;
+.screen-writing[data-phase="writing"] .chrome {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.4s ease,
+    visibility 0s linear 0.4s;
 }
 
-.tagline {
-  margin: 0.2rem 0 3rem;
-  color: var(--fg-dim);
-  font-style: italic;
-}
-
-.setup-form {
+.chrome-top {
+  flex: none;
+  width: 100%;
+  max-width: var(--measure);
   display: flex;
   flex-direction: column;
-  font-family: var(--sans);
-  font-size: 15px;
-}
-
-/* The prompt is a line to write on, in the draft's own type. */
-.prompt-field {
-  display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 1rem;
-  border-bottom: 1px solid var(--line);
-  transition: border-color 150ms;
 }
 
-.prompt-field:focus-within {
-  border-color: var(--fg-faint);
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
 }
 
-.setup-form .prompt-field input {
-  flex: 1;
-  min-width: 0;
-  padding: 0.3rem 0 0.5rem;
+.brand .logo {
+  /* Half the art: one art pixel per device pixel on a 2x screen. */
+  width: 48px;
+  height: 48px;
+  margin: 0 0 0 -4px;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* The settings bar: groups of one-click chips. */
+.config {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  /* May run a little wider than the text column, to stay on one line. */
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  font-family: var(--sans);
+  font-size: 13px;
+}
+
+.config-group {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0.2rem 0.35rem;
   border: 0;
-  border-radius: 0;
+  border-radius: 8px;
+  background: var(--bg-raised);
+}
+
+.config-presets {
+  display: contents;
+}
+
+/* Small line icons, drawn in the text colour so they light up with their chip. */
+.ico {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chip span,
+.config-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+/* Full screen: an icon-only button at the end of the bar. */
+.chip-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.45rem;
+  border: 0;
+  border-radius: 5px;
   background: none;
-  font-family: var(--serif);
-  font-size: 1.45rem;
+  color: var(--fg-faint);
+  cursor: pointer;
+  transition: color 120ms;
+}
+
+.chip-button:hover,
+.chip-button:focus-visible {
+  color: var(--fg);
+}
+
+.chip-button .ico {
+  width: 15px;
+  height: 15px;
+}
+
+.config-label {
+  padding: 0 0.25rem 0 0.45rem;
+  color: var(--fg-faint);
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.chip input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chip span {
+  padding: 0.3rem 0.5rem;
+  border-radius: 5px;
+  color: var(--fg-faint);
+  white-space: nowrap;
+  transition: color 120ms;
+}
+
+.chip:hover span {
+  color: var(--fg-dim);
+}
+
+.chip input:checked + span {
+  color: var(--accent);
+}
+
+.chip input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Custom: a number field dressed as a chip. Empty, it's just a pencil; it widens to type
+   in, and is lit when it holds the value in use. */
+.config input.chip-input {
+  width: 3.6em;
+  padding: 0.3rem 0.3rem;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg-faint);
+  font: inherit;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.config input.chip-input::placeholder {
+  color: var(--fg-faint);
+}
+
+.config input.chip-input.on {
+  color: var(--accent);
+}
+
+.config input.chip-input:hover::placeholder {
+  color: var(--fg-dim);
+}
+
+.config input.chip-input:focus {
+  background: var(--bg);
+  color: var(--fg);
   outline: none;
 }
 
-.prompt-field input::placeholder {
-  color: var(--fg-faint);
+.config input.chip-input:placeholder-shown:not(:focus) {
+  width: 2.1em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2357534d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E") center / 13px no-repeat;
+  cursor: pointer;
+}
+
+.config input.chip-input:placeholder-shown:not(:focus):hover {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f8a82' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E");
+}
+
+.config input.chip-input:placeholder-shown:not(:focus)::placeholder {
+  color: transparent;
+}
+
+/* Tooltips: a short note under a setting after a brief hover, or when it has keyboard focus. */
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 5;
+  width: max-content;
+  max-width: 16rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.4);
+  color: var(--fg-dim);
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  white-space: normal;
+  text-wrap: balance;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -3px);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease,
+    visibility 0s linear 120ms;
+}
+
+[data-tip]:hover::after,
+[data-tip]:has(:focus-visible)::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition:
+    opacity 150ms ease 400ms,
+    transform 150ms ease 400ms,
+    visibility 0s linear 400ms;
+}
+
+/* Off once you type, until the mouse moves (setup/screen.ts). */
+.tips-off [data-tip]::after {
+  display: none;
+}
+
+/* A chip's own note wins over its group's. */
+[data-tip]:has([data-tip]:hover)::after {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (hover: none) {
+  [data-tip]:hover::after {
+    display: none;
+  }
+}
+
+.config input.chip-input::-webkit-inner-spin-button,
+.config input.chip-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* The prompt: a line above the draft, editable until writing starts. A textarea,
+   so a long prompt wraps into view (main.ts sizes it where field-sizing is missing). */
+.prompt-field {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  margin: 0 0 1.2rem;
+  transition: opacity 0.6s ease;
+}
+
+.prompt-field textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--fg-dim);
+  font-family: var(--serif);
+  font-size: var(--text-size);
   font-style: italic;
+  line-height: 1.5;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  outline: none;
+}
+
+.prompt-field textarea::placeholder {
+  color: var(--fg-faint);
+}
+
+.prompt-field textarea:focus {
+  color: var(--fg);
 }
 
 .prompt-field .cmd {
   flex: none;
-  font-size: 13px;
-}
-
-.start-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 1.6rem;
-  margin-top: 2rem;
-}
-
-.btn-start {
-  padding: 0.8rem 1.6rem 0.8rem 2rem;
-  font-size: 17px;
-  gap: 0.8em;
-}
-
-.btn-start .key {
-  font-size: 12px;
-  opacity: 0.55;
-}
-
-/* "15 minutes · 5s grace · hardcore  Change" */
-.setup-summary {
-  display: inline-flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.2rem 0.8rem;
-  padding: 0.3rem 0;
-  border: 0;
-  background: none;
-  color: var(--fg-dim);
   font-family: var(--sans);
-  font-size: 14px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.summary-edit {
-  color: var(--fg-faint);
-  text-decoration: underline;
-  text-decoration-color: var(--line);
-  text-underline-offset: 0.25em;
-  transition: color 120ms;
-}
-
-.setup-summary:hover .summary-edit,
-.setup-summary:focus-visible .summary-edit {
-  color: var(--fg);
-  text-decoration-color: currentColor;
-}
-
-.setup-summary[aria-expanded="true"] .summary-edit {
-  color: var(--fg-dim);
-}
-
-/* ----- The settings, folding open ----- */
-
-/* Animating grid rows from 0fr to 1fr grows the panel to its natural
-   height (no magic max-height). main.ts scrolls the page in step. */
-/* Opening springs out fast and settles; closing eases in and out, so the
-   page can glide up at the same pace the panel shrinks. */
-.settings {
-  --fold: 420ms cubic-bezier(0.65, 0, 0.35, 1);
-  display: grid;
-  grid-template-rows: 0fr;
-  visibility: hidden;
-  transition:
-    grid-template-rows var(--fold),
-    visibility 0s linear 420ms;
-}
-
-.settings.open {
-  --fold: 460ms cubic-bezier(0.22, 1, 0.36, 1);
-  grid-template-rows: 1fr;
-  visibility: visible;
-  transition:
-    grid-template-rows var(--fold),
-    visibility 0s;
-}
-
-.settings-clip {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.settings-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1.4rem;
-  margin-top: 1.8rem;
-  padding: 1.6rem 0 0.5rem;
-  border-top: 1px solid var(--line);
-  opacity: 0;
-  transform: translateY(-10px);
-  transition:
-    opacity 200ms ease,
-    transform var(--fold);
-}
-
-.settings.open .settings-body {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 320ms ease 90ms,
-    transform var(--fold);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .settings,
-  .settings.open,
-  .settings-body,
-  .settings.open .settings-body {
-    transition: none;
-  }
-}
-
-.setting {
-  display: grid;
-  grid-template-columns: 5.5rem 1fr;
-  gap: 0 1rem;
-  align-items: baseline;
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-}
-
-/* <legend> won't sit in a grid cell, so it floats into the first column. */
-.setting > legend {
-  float: left;
-  width: 5.5rem;
-  margin-right: 1rem;
-  padding: 0;
-}
-
-fieldset.setting {
-  display: block;
-}
-
-fieldset.setting .setting-body {
-  margin-left: 6.5rem;
-}
-
-.setting > label,
-.setting > legend,
-.setting-label {
-  color: var(--fg-dim);
-  padding-top: 0.55rem;
-}
-
-.hint {
-  margin: 0.4rem 0 0;
-  color: var(--fg-faint);
   font-size: 13px;
+}
+
+/* Writing with no prompt: nothing to show there. */
+.screen-writing[data-phase="writing"] .prompt-field:has(textarea:placeholder-shown) {
+  visibility: hidden;
+}
+
+/* While writing, the prompt stays as a quiet heading over the draft. */
+.screen-writing[data-phase="writing"] .prompt-field textarea {
+  color: var(--fg-faint);
+}
+
+/* The small print and the streak, full screen and account, along the bottom. */
+.about {
+  margin: 0 0 0.6rem;
+  color: var(--fg-faint);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.about p {
+  margin: 0 0 0.35rem;
+}
+
+.legal {
+  margin: 0;
+  color: var(--fg-faint);
+}
+
+.legal a {
+  color: var(--fg-dim);
+  text-decoration: none;
+}
+
+.legal a:hover,
+.legal a:focus-visible {
+  color: var(--fg);
+}
+
+/* Before the first keystroke there's no clock to show. */
+.screen-writing[data-phase="ready"] .status {
+  visibility: hidden;
+}
+
+@media (max-width: 560px) {
+  .chrome-top {
+    gap: 1.1rem;
+  }
+  .config {
+    gap: 0.4rem;
+  }
+  .prompt-field {
+    flex-wrap: wrap;
+    row-gap: 0.2rem;
+  }
+  .prompt-field textarea {
+    flex-basis: 100%;
+  }
 }
 
 input[type="number"],
@@ -299,131 +457,16 @@ input[type="text"]:focus {
   outline: none;
 }
 
-.goal-row {
-  display: flex;
-  gap: 0.6rem;
-  align-items: stretch;
-}
-
-.goal-row input {
-  width: 5.5rem;
-  flex: none;
-  padding: 0.35rem 0.5rem;
-  font-family: var(--serif);
-  font-size: 20px;
-  text-align: center;
-}
-
-.goal-row input {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
-
-.goal-row input::-webkit-inner-spin-button,
-.goal-row input::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-/* No Enter key to press on a touch screen. */
-@media (hover: none) {
-  .btn-start .key {
-    display: none;
-  }
-}
-
-.segmented {
-  display: inline-flex;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.segmented label {
-  display: flex;
-}
-
-.segmented input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.segmented span {
-  display: flex;
-  align-items: center;
-  padding: 0 0.9rem;
-  cursor: pointer;
-  color: var(--fg-dim);
-}
-
-.segmented input:checked + span {
-  background: var(--fg);
-  color: var(--bg);
-}
-
-.segmented input:focus-visible + span {
-  outline: 2px solid var(--accent);
-  outline-offset: -4px;
-}
-
-.grace-row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding-top: 0.45rem;
-}
-
-output {
-  min-width: 2.2em;
-  color: var(--fg);
-  font-variant-numeric: tabular-nums;
-}
-
-input[type="range"] {
-  flex: 1;
-  margin: 0;
-  accent-color: var(--fg);
-}
-
-.toggles {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  padding-top: 0.55rem;
-}
-
-.toggle {
-  display: flex;
-  gap: 0.7rem;
-  align-items: baseline;
-  cursor: pointer;
-  color: var(--fg-dim);
-}
-
-.toggle input {
-  position: relative;
-  top: 0.15em;
-  margin: 0;
-  accent-color: var(--fg);
-  width: 1rem;
-  height: 1rem;
-  flex: none;
-}
-
-.toggle strong {
-  color: var(--fg);
-  font-weight: 500;
-  margin-right: 0.35em;
-}
-
-/* Streak and full screen share a quiet bar, like the Done screen's. */
-.setup-bar .bar-inner {
-  max-width: 36rem;
-}
-
+/* Your streak on the left; full screen and your account on the right. */
 .setup-bar .bar-row {
   justify-content: space-between;
+}
+
+.bar-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem 1.25rem;
+  margin-left: auto;
 }
 
 .stats {
@@ -440,7 +483,6 @@ input[type="range"] {
 /* Optional sign-in: sits just left of Full screen. Hidden unless the API answers. */
 .account {
   position: relative;
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
@@ -532,33 +574,6 @@ input[type="range"] {
   color: rgb(var(--danger-rgb));
 }
 
-@media (max-width: 560px) {
-  .tagline {
-    margin-bottom: 2rem;
-  }
-  .setup-form .prompt-field input {
-    font-size: 1.2rem;
-  }
-  .prompt-field {
-    flex-wrap: wrap;
-  }
-  .setting {
-    grid-template-columns: 1fr;
-  }
-  .setting > legend {
-    float: none;
-  }
-  fieldset.setting .setting-body {
-    margin-left: 0;
-  }
-  .setting > label,
-  .setting > legend,
-  .setting-label {
-    padding-top: 0;
-    margin-bottom: 0.3rem;
-  }
-}
-
 .btn {
   border: 1px solid var(--line);
   background: transparent;
@@ -609,21 +624,19 @@ input[type="range"] {
 
 .screen-writing {
   --danger: 0;
-  padding-top: max(10vh, 40px);
+  flex-direction: column;
+  align-items: center;
+  height: 100dvh;
+  padding-top: max(3vh, 20px);
   padding-bottom: 0;
 }
 
 .writing {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - max(10vh, 40px));
-}
-
-.session-title {
-  margin: 0 0 1.2rem;
-  color: var(--fg-faint);
-  font-style: italic;
-  transition: opacity 0.6s ease;
+  margin-top: max(5vh, 24px);
 }
 
 .editor {
@@ -659,11 +672,10 @@ input[type="range"] {
 .editor.empty > div:first-child::before {
   content: "Start typing. The clock starts with your first keystroke.";
   position: absolute;
-  inset: 0 auto auto 0;
+  inset: 0 0 auto 0;
   color: var(--fg-faint);
   font-style: italic;
   pointer-events: none;
-  white-space: nowrap;
 }
 
 /* "Space after paragraph": a small gap each time you press Enter. */
@@ -691,10 +703,6 @@ input[type="range"] {
 body.typing,
 body.typing * {
   cursor: none !important;
-}
-
-body.typing .session-title {
-  opacity: 0;
 }
 
 /* ---------- Lost ---------- */
@@ -791,10 +799,11 @@ body.typing .status {
   flex: none;
 }
 
+/* The one line hide-text shows, right where the draft's first line would be. */
 .tail {
-  margin: 30vh 0 0;
+  margin: 0;
   min-height: 1.7em;
-  font-size: calc(var(--text-size) * 1.1);
+  font-size: var(--text-size);
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -1132,24 +1141,16 @@ body.reviewing {
 }
 
 .logo {
-  /* Exactly 2× the art, so every art pixel is the same size. */
-  width: 192px;
-  height: 192px;
-  margin: -1.5rem 0 0.4rem -14px;
+  /* The art at 1×, so every art pixel is the same size. Small, so the form sits high. */
+  width: 96px;
+  height: 96px;
+  margin: 0 0 0.4rem -7px;
 }
 
 .defused {
   width: 41px;
   height: 45px;
   align-self: center;
-}
-
-@media (max-width: 560px) {
-  .logo {
-    width: 96px;
-    height: 96px;
-    margin: 0 0 0.4rem -7px;
-  }
 }
 
 .explosion {
@@ -1581,61 +1582,4 @@ body.reviewing {
   .cmd {
     padding: 0.5rem 0;
   }
-}
-
-/* About: what the app is and how it uses Google, in plain HTML under the form so it reads
-   without JS (Google's OAuth review needs it). Quiet, so the start page still leads with the form. */
-.about {
-  margin: 4rem 0 0;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--fg-faint);
-  color: var(--fg-dim);
-  font-family: var(--sans);
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.about h2,
-.about h3 {
-  margin: 0 0 0.5rem;
-  color: var(--fg);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.about h3 {
-  margin-top: 1.25rem;
-}
-
-.about p,
-.about ul {
-  margin: 0 0 0.75rem;
-}
-
-.about ul {
-  padding-left: 1.2rem;
-}
-
-.about strong {
-  color: var(--fg);
-  font-weight: 500;
-}
-
-.about code {
-  font-size: 0.95em;
-}
-
-/* Privacy and Terms, at the end of About. */
-.legal {
-  margin: 1.25rem 0 0;
-  font-size: 13px;
-}
-
-.legal a {
-  color: var(--fg-dim);
-}
-
-.legal a:hover,
-.legal a:focus-visible {
-  color: var(--fg);
 }
