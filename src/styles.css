@@ -506,6 +506,14 @@ input[type="range"] {
   font-weight: 500;
 }
 
+.account-menu .account-sync {
+  font-size: 0.85em;
+}
+
+.account-menu .account-sync[hidden] {
+  display: none;
+}
+
 .account-menu .account-status:empty {
   display: none;
 }

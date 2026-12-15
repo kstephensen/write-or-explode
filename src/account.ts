@@ -12,6 +12,8 @@ export interface AccountUser {
   name: string | null;
   email: string;
   picture: string | null;
+  /** Stable, opaque account tag from the API. Synced stats on this device are keyed by it. */
+  tag: string;
 }
 
 export type MeResult = { status: "signedIn"; user: AccountUser } | { status: "signedOut" } | { status: "unavailable" };
@@ -30,10 +32,12 @@ export function accountsAvailable(loc: Pick<Location, "protocol" | "origin" | "h
 export function parseUser(value: unknown): AccountUser | null {
   const u = (value as { user?: unknown } | null)?.user as Record<string, unknown> | undefined;
   if (!u || typeof u !== "object" || typeof u.email !== "string") return null;
+  if (typeof u.tag !== "string" || !/^[0-9a-f]{16}$/.test(u.tag)) return null;
   return {
     email: u.email,
     name: typeof u.name === "string" && u.name.trim() ? u.name : null,
     picture: typeof u.picture === "string" && u.picture.startsWith("https://") ? u.picture : null,
+    tag: u.tag,
   };
 }
 
@@ -117,6 +121,30 @@ function setUser(u: AccountUser | null): void {
   if (u === user) return;
   user = u;
   listeners.forEach((cb) => cb(u));
+}
+
+let recheck: (() => Promise<void>) | null = null;
+
+let menuNote: (() => string | null) | null = null;
+let refreshNote: (() => void) | null = null;
+
+/** A quiet line under "Signed in as …" in the account menu (stats sync status), or null for none. */
+export function setAccountMenuNote(text: () => string | null): void {
+  menuNote = text;
+  refreshNote?.();
+}
+
+/** Update the menu's note if it's showing, e.g. when sync finishes while the menu is open. */
+export function refreshAccountMenuNote(): void {
+  refreshNote?.();
+}
+
+/**
+ * Ask /api/me again and show the answer. Stats sync calls this when the API says the session
+ * has ended (401) in the middle of a sync. Does nothing before the account spot is set up.
+ */
+export function recheckAccount(): Promise<void> {
+  return recheck ? recheck() : Promise.resolve();
 }
 
 // ---------- The account spot ----------
@@ -243,9 +271,19 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
     const signOutBtn = el("button", { type: "button", className: "cmd", textContent: "Sign out" });
     const deleteBtn = el("button", { type: "button", className: "cmd account-danger", textContent: "Delete account…" });
 
+    const note = el("p", { className: "account-sync" });
+    note.setAttribute("aria-live", "polite");
+    const updateNote = () => {
+      const text = menuNote?.() ?? null;
+      note.textContent = text ?? "";
+      note.hidden = !text;
+    };
+    refreshNote = updateNote;
+
     const showMain = () => {
       status.textContent = "";
-      menu.replaceChildren(el("p", { className: "account-email" }, "Signed in as ", el("strong", { textContent: u.email })), signOutBtn, deleteBtn, status);
+      updateNote();
+      menu.replaceChildren(el("p", { className: "account-email" }, "Signed in as ", el("strong", { textContent: u.email })), note, signOutBtn, deleteBtn, status);
     };
 
     const showConfirm = () => {
@@ -321,8 +359,15 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
     root.hidden = false;
   }
 
-  const me = await fetchMe(fetchImpl);
-  if (me.status === "signedIn") showSignedIn(me.user);
-  else if (me.status === "signedOut") showSignedOut();
-  else hide();
+  async function check(): Promise<void> {
+    const me = await fetchMe(fetchImpl);
+    if (me.status === "signedIn") showSignedIn(me.user);
+    else if (me.status === "signedOut") showSignedOut();
+    else {
+      setUser(null);
+      hide();
+    }
+  }
+  recheck = check;
+  await check();
 }

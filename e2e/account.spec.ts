@@ -1,62 +1,8 @@
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { ADA, stub, type Api } from "./api";
 import { editor, open } from "./helpers";
 
-// Google and the API are both stubbed: these tests never call Google or a real Worker.
-
-const GIS = "https://accounts.google.com/gsi/client";
-
-/** A stand-in for Google's library: the code client's "popup" answers at once with a code. */
-const GIS_STUB = `
-  window.google = { accounts: { oauth2: {
-    initCodeClient(cfg) {
-      window.__codeConfig = { client_id: cfg.client_id, scope: cfg.scope, ux_mode: cfg.ux_mode };
-      return { requestCode() { setTimeout(() => cfg.callback({ code: "stub-code" }), 0); } };
-    },
-  } } };
-`;
-
-const ADA = { name: "Ada Lovelace", email: "ada@example.com", picture: null };
-
-interface Api {
-  me?: { status: number; body?: unknown } | "abort";
-  session?: { status: number; body?: unknown };
-  gis?: "ok" | "abort";
-}
-
-/** Stub Google and /api, and record what the page sends. */
-function stub(api: Api) {
-  const sent: Request[] = [];
-  let gisRequests = 0;
-  const json = (status: number, body?: unknown) => ({
-    status,
-    contentType: "application/json",
-    body: body === undefined ? "" : JSON.stringify(body),
-  });
-  const setup = async (page: Page) => {
-    await page.route(GIS, (route) => {
-      gisRequests++;
-      return api.gis === "abort" ? route.abort() : route.fulfill({ contentType: "text/javascript", body: GIS_STUB });
-    });
-    await page.route("**/api/**", (route) => {
-      const req = route.request();
-      sent.push(req);
-      const path = new URL(req.url()).pathname;
-      if (path === "/api/me" && req.method() === "GET") {
-        if (api.me === "abort") return route.abort();
-        const me = api.me ?? { status: 401, body: { error: "signed_out" } };
-        return route.fulfill(json(me.status, me.body));
-      }
-      if (path === "/api/session" && req.method() === "POST") {
-        const s = api.session ?? { status: 200, body: { user: ADA } };
-        return route.fulfill(json(s.status, s.body));
-      }
-      if (path === "/api/session" && req.method() === "DELETE") return route.fulfill({ status: 204 });
-      if (path === "/api/me" && req.method() === "DELETE") return route.fulfill({ status: 204 });
-      return route.fulfill(json(404, { error: "not_found" }));
-    });
-  };
-  return { setup, sent, gisRequests: () => gisRequests };
-}
+// Google and the API are both stubbed (e2e/api.ts): these tests never call Google or a real Worker.
 
 const account = (page: Page) => page.locator("#account");
 

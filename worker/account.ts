@@ -56,7 +56,7 @@ export const signIn: Handler = async ({ request, url, env, db, deps, now }) => {
   const previous = readSessionToken(request, mode);
   if (previous) await deleteSessionByToken(db, previous);
   const token = await createSession(db, profile.sub, now);
-  return json({ user: toPublicUser(profile) }, 200, { "Set-Cookie": sessionCookie(mode, token) });
+  return json({ user: await toPublicUser(profile.sub, profile) }, 200, { "Set-Cookie": sessionCookie(mode, token) });
 };
 
 /** GET /api/me: the signed-in person, or 401. Renews the session at most once a day. */
@@ -65,7 +65,7 @@ export const me: Handler = async ({ request, url, db, now }) => {
   if (!current) return signedOut(request);
   const mode = cookieMode(url)!;
   const renewed = await renewIfDue(db, current.session, now);
-  return json({ user: toPublicUser(current.user) }, 200, renewed ? { "Set-Cookie": sessionCookie(mode, current.token) } : undefined);
+  return json({ user: await toPublicUser(current.user.id, current.user) }, 200, renewed ? { "Set-Cookie": sessionCookie(mode, current.token) } : undefined);
 };
 
 /** DELETE /api/session: sign out this device. Always 204. */

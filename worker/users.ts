@@ -16,10 +16,22 @@ export interface PublicUser {
   name: string | null;
   email: string;
   picture: string | null;
+  /** Stable, opaque account tag (see accountTag). The browser keys its synced stats by it. */
+  tag: string;
 }
 
-export function toPublicUser(u: Pick<User, "name" | "email" | "picture">): PublicUser {
-  return { name: u.name, email: u.email, picture: u.picture };
+/**
+ * A stable, opaque tag for the account: the first 16 hex characters of SHA-256 of a fixed
+ * prefix plus the user's id. It never changes for an account (unlike the email), and it
+ * doesn't reveal the Google sub.
+ */
+export async function accountTag(userId: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`woe-account-tag:${userId}`));
+  return [...new Uint8Array(digest.slice(0, 8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function toPublicUser(userId: string, u: Pick<User, "name" | "email" | "picture">): Promise<PublicUser> {
+  return { name: u.name, email: u.email, picture: u.picture, tag: await accountTag(userId) };
 }
 
 /** Create the user, or refresh their profile from Google on every sign-in. */
@@ -41,7 +53,7 @@ export async function upsertUser(db: D1Database, p: GoogleProfile, now: number):
  * addition to ON DELETE CASCADE. A test checks this list against the real schema, so a new
  * table that stores user data (stats sync, the feed) fails the tests until it's added here.
  */
-export const USER_DATA_TABLES = ["auth_sessions"] as const;
+export const USER_DATA_TABLES = ["auth_sessions", "runs"] as const;
 
 /** Delete the user and all their data, in one batch (D1 runs a batch as a transaction). */
 export async function deleteUser(db: D1Database, userId: string): Promise<void> {

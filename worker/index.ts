@@ -6,6 +6,7 @@ import { deleteMe, me, signIn, signOut } from "./account";
 import type { Deps, Handler } from "./context";
 import { googleKeys } from "./google";
 import { error, guardMutation } from "./http";
+import { getRuns, postRuns } from "./runs";
 
 interface Route {
   method: string;
@@ -19,6 +20,8 @@ export const routes: Route[] = [
   { method: "DELETE", path: "/api/session", handler: signOut },
   { method: "GET", path: "/api/me", handler: me },
   { method: "DELETE", path: "/api/me", handler: deleteMe },
+  { method: "GET", path: "/api/runs", handler: getRuns },
+  { method: "POST", path: "/api/runs", handler: postRuns },
 ];
 
 export async function handle(request: Request, env: Env, deps: Deps): Promise<Response> {

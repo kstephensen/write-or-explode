@@ -1,28 +1,72 @@
+import { newId, stableId } from "./ids";
 import type { GoalType } from "./settings";
 import { readJSON, writeJSON } from "./storage";
 import { isoDate } from "./text";
 
 export interface SessionRecord {
+  /** UUID. Records saved before ids existed get a stable one the first time they're loaded. */
+  id: string;
   /** ISO timestamp */
   date: string;
+  /** YYYY-MM-DD: the writer's local date when the run ended. Streaks count this day. */
+  localDate: string;
   goalType: GoalType;
   goalAmount: number;
   words: number;
   won: boolean;
+  /** Local only: the account tag this run belongs to. Absent: recorded while signed out. */
+  owner?: string;
+  /** Local only: stored on the owner's account (true), or refused by it ("rejected", never retried). */
+  synced?: true | "rejected";
 }
+
+/** What a finished run hands to recordSession: the id and local date are filled in. */
+export type NewSessionRecord = Omit<SessionRecord, "id" | "localDate" | "synced">;
 
 const KEY = "woe.history";
-const MAX_RECORDS = 2000;
+export const MAX_RECORDS = 2000;
 
-export function loadHistory(storage?: Storage): SessionRecord[] {
-  const h = readJSON<unknown>(KEY, [], storage);
-  return Array.isArray(h) ? (h.filter((r) => r && typeof r.date === "string") as SessionRecord[]) : [];
+function isRecord(r: unknown): r is Record<string, unknown> & { date: string } {
+  return typeof r === "object" && r !== null && !Array.isArray(r) && typeof (r as { date?: unknown }).date === "string";
 }
 
-export function recordSession(rec: SessionRecord, storage?: Storage): void {
+/**
+ * The saved history. Records from before ids existed get a stable id (derived from their
+ * contents) and their local date, and the list is saved back once.
+ */
+export function loadHistory(storage?: Storage): SessionRecord[] {
+  const h = readJSON<unknown>(KEY, [], storage);
+  if (!Array.isArray(h)) return [];
+  let changed = false;
+  const list = h.filter(isRecord).map((r) => {
+    if (typeof r.id === "string" && typeof r.localDate === "string") return r as unknown as SessionRecord;
+    changed = true;
+    const id = typeof r.id === "string" ? r.id : stableId([r.date, r.goalType, r.goalAmount, r.words, r.won].join("|"));
+    const localDate = typeof r.localDate === "string" ? r.localDate : isoDate(new Date(r.date));
+    return { ...r, id, localDate } as unknown as SessionRecord;
+  });
+  if (changed) writeJSON(KEY, list, storage);
+  return list;
+}
+
+/** Save the whole history: sorted by date, newest MAX_RECORDS kept. */
+export function saveHistory(list: SessionRecord[], storage?: Storage): boolean {
+  const sorted = [...list].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return writeJSON(KEY, sorted.slice(-MAX_RECORDS), storage);
+}
+
+export function recordSession(rec: NewSessionRecord, storage?: Storage): SessionRecord {
+  const full: SessionRecord = { ...rec, id: newId(), localDate: isoDate(new Date(rec.date)) };
+  if (full.owner === undefined) delete full.owner;
   const h = loadHistory(storage);
-  h.push(rec);
+  h.push(full);
   writeJSON(KEY, h.slice(-MAX_RECORDS), storage);
+  return full;
+}
+
+/** The day a run counts for: the writer's local date. */
+export function runDay(r: Pick<SessionRecord, "date" | "localDate">): string {
+  return r.localDate || isoDate(new Date(r.date));
 }
 
 function addDays(d: Date, n: number): Date {
@@ -36,7 +80,7 @@ function addDays(d: Date, n: number): Date {
  * nothing is won yet today, the streak still counts up to yesterday.
  */
 export function currentStreak(history: SessionRecord[], now: Date = new Date()): number {
-  const days = new Set(history.filter((r) => r.won).map((r) => isoDate(new Date(r.date))));
+  const days = new Set(history.filter((r) => r.won).map(runDay));
   let day = days.has(isoDate(now)) ? now : addDays(now, -1);
   let streak = 0;
   while (days.has(isoDate(day))) {
@@ -53,10 +97,40 @@ export function startOfWeek(now: Date = new Date()): Date {
   return addDays(d, -offset);
 }
 
-/** Words kept this week: from won sessions only (lost drafts were deleted). */
+/** Words kept this week (by the writer's local date): from won sessions only (lost drafts were deleted). */
 export function wordsThisWeek(history: SessionRecord[], now: Date = new Date()): number {
-  const start = startOfWeek(now).getTime();
+  const start = isoDate(startOfWeek(now));
+  const today = isoDate(now);
   return history
-    .filter((r) => r.won && new Date(r.date).getTime() >= start && new Date(r.date).getTime() <= now.getTime())
+    .filter((r) => r.won && runDay(r) >= start && runDay(r) <= today)
     .reduce((sum, r) => sum + (r.words || 0), 0);
+}
+
+/** A run as it comes from the account (shared/runs.ts RunWire). */
+type RemoteRun = Pick<SessionRecord, "id" | "date" | "localDate" | "goalType" | "goalAmount" | "words" | "won">;
+
+/**
+ * Union of the local history and runs pulled from `owner`'s account, by id. Pulled runs that
+ * are new here are added as owned and synced. A local run of `owner` that the account already
+ * has is marked synced. Local runs win otherwise: nothing local is changed or dropped.
+ */
+export function mergeRuns(local: SessionRecord[], remote: RemoteRun[], owner: string): { list: SessionRecord[]; added: number; changed: boolean } {
+  const byId = new Map(local.map((r) => [r.id, r] as const));
+  const list = [...local];
+  let added = 0;
+  let changed = false;
+  for (const run of remote) {
+    const mine = byId.get(run.id);
+    if (!mine) {
+      const rec: SessionRecord = { ...run, owner, synced: true };
+      list.push(rec);
+      byId.set(run.id, rec);
+      added++;
+      changed = true;
+    } else if (mine.owner === owner && mine.synced !== true) {
+      mine.synced = true;
+      changed = true;
+    }
+  }
+  return { list, added, changed };
 }
