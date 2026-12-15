@@ -10,15 +10,18 @@ export interface WordSpan {
 const WORD = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
 const URLISH = /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.)|@|\.(?:com|org|net|io|dev|app|edu|gov)\b/i;
 
-/** Words to check, with their offsets. Skips URLs, emails, numbers, single letters and acronyms. */
-export function findWords(text: string): WordSpan[] {
+/**
+ * Words to check, with their offsets. Skips URLs, emails, numbers and
+ * acronyms, and single letters unless `singles` is set.
+ */
+export function findWords(text: string, { singles = false } = {}): WordSpan[] {
   const out: WordSpan[] = [];
   for (const chunk of text.matchAll(/\S+/g)) {
     if (URLISH.test(chunk[0])) continue;
     for (const m of chunk[0].matchAll(WORD)) {
       const word = m[0];
       if (/\p{N}/u.test(word)) continue;
-      if (word.length < 2) continue;
+      if (word.length < 2 && !singles) continue;
       if (word.length <= 5 && word === word.toUpperCase() && word !== word.toLowerCase()) continue;
       const start = chunk.index! + m.index!;
       out.push({ start, end: start + word.length, word });

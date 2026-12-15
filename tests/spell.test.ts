@@ -111,4 +111,22 @@ describe("checker", () => {
     c.remove("Zorblax");
     expect(c.findTypos("Kasen wrote Zorblax")).toHaveLength(1);
   });
+
+  it("catches a space typed in the wrong place", () => {
+    const pairs = (t: string) => checker.findTypos(t).map((x) => [x.word, x.suggestions?.[0] ?? checker.suggest(x.word)[0]]);
+    expect(pairs("That's kindo f crazy that you think that yo!")).toEqual([["kindo f", "kind of"]]);
+    expect(pairs("It was kin dof strange")).toEqual([["kin dof", "kind of"]]);
+    expect(pairs("Over th e hill")).toEqual([["th e", "the"]]);
+    expect(pairs("Kindo f odd")).toEqual([["Kindo f", "Kind of"]]);
+  });
+
+  it("still prefers a plain fix when it's the likelier typo", () => {
+    const typos = checker.findTypos("I saw a teh cat");
+    expect(typos.map((t) => t.word)).toEqual(["teh"]);
+    expect(checker.suggest("teh")[0]).toBe("the");
+  });
+
+  it("doesn't flag ordinary single letters on their own", () => {
+    expect(checker.findTypos("Plan B and option C are fine, i think")).toEqual([]);
+  });
 });

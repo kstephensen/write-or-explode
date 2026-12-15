@@ -126,3 +126,14 @@ test("D deletes a stray word everywhere it appears", async ({ page }) => {
   await expect(page.locator("#export-msg")).toHaveText("1 deleted.");
   await expect(typosButton(page)).toHaveText(/No typos/);
 });
+
+test("fixes a space typed in the wrong place", async ({ page }) => {
+  await openWithDraft(page, "That's kindo f crazy that you think that yo!");
+  await expect(typosButton(page)).toHaveText(/Fix typos · 1/);
+  await page.keyboard.press("Alt+KeyS");
+  await expect(page.locator("#review-card mark")).toHaveText("kindo f");
+  await expect(page.locator(".choice").first()).toContainText("kind of");
+  await expect(page.locator('[data-action="add"]')).toBeHidden();
+  await page.keyboard.press("Enter");
+  await expectText(page.locator("#final"), "That's kind of crazy that you think that yo!");
+});

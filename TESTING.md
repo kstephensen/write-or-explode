@@ -59,6 +59,7 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 - [ ] The likely fix is option 1 (*the*, *brown*, *and the*). **Enter** accepts it and the next typo slides in.
 - [ ] **←** goes back and undoes. **2**/**3** pick other suggestions. **E** lets you type a fix and **Enter** saves it.
 - [ ] **Space** keeps a word. **A** adds it to the dictionary, and after a refresh it's no longer flagged.
+- [ ] A slipped space is caught as one item: *kindo f* suggests *kind of*.
 - [ ] *Teh* and *teh* are one step, and both are fixed with matching capitals.
 - [ ] **D** deletes a word everywhere it appears, without leaving a double space.
 - [ ] After the last word the review closes by itself. The draft shows the fixes, a summary such as "3 fixed · 1 deleted." appears, and the word count and the button update.

@@ -100,7 +100,7 @@ export class ReviewView {
         this.commit({ kind: "delete" });
         break;
       case "add":
-        if (item) {
+        if (item && !item.word.includes(" ")) {
           addPersonalWord(item.word);
           this.checker().add(item.word);
           this.commit({ kind: "add" });
@@ -248,12 +248,15 @@ export class ReviewView {
     $("#review-step-num").textContent = String(i + 1);
     const n = item.occurrences.length;
     $("#review-repeat").textContent = n > 1 ? `Appears ${n}× — a fix changes all of them.` : "";
-    this.suggestions = this.checker().suggest(item.word);
+    this.suggestions = item.suggestions ?? this.checker().suggest(item.word);
+    // Two words with a misplaced space aren't something to add to a dictionary.
+    const pair = item.word.includes(" ");
+    this.root.querySelector<HTMLElement>('[data-action="add"]')!.hidden = pair;
     this.selected = 0;
     this.renderChoices();
     // Warm the next one so the following step is instant.
     const next = this.state.items[i + 1];
-    if (next) setTimeout(() => this.checker().suggest(next.word), 0);
+    if (next && !next.suggestions) setTimeout(() => this.checker().suggest(next.word), 0);
 
     this.card.classList.remove("enter-forward", "enter-back");
     if (direction !== "none") {
