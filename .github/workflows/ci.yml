@@ -50,7 +50,7 @@ jobs:
         timeout-minutes: 8
         run: |
           for attempt in 1 2 3; do
-            sudo env "PATH=$PATH" timeout --kill-after=10 $([ $attempt = 1 ] && echo 5 || echo 120) npx playwright install-deps chromium webkit && exit 0
+            sudo env "PATH=$PATH" timeout --kill-after=10 120 npx playwright install-deps chromium webkit && exit 0
             echo "::warning::Installing the browsers' system packages failed or took over 2 minutes (attempt $attempt of 3)."
             sudo dpkg --configure -a # finishes any install an attempt was stopped in the middle of
           done
