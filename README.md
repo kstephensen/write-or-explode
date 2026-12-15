@@ -24,7 +24,8 @@ Write or Explode separates drafting from editing, and it only does the drafting.
    | `⌥S` / `Alt+S` | **Review**: go through typos one at a time |
    | `⌘C` / `Ctrl+C` with nothing selected | **Copy all**: the exact draft as plain text (with a selection, it copies just that) |
    | `⌘S` / `Ctrl+S` | **Download**: `YYYY-MM-DD-<title-slug or "draft">.md` (title as an H1), or `.txt` (toggle next to it, remembered). Paragraphs are separated by a blank line. |
-   | `⌘↵` / `Ctrl+Enter` | **New draft**: back to setup with a blank prompt. If the draft isn't exported yet, a small card asks first: `⌘S` download or `⌘C` copy then start new, `↵` discard, or `Esc` (or a click outside) to keep editing. |
+   | `⌘⇧S` / `Ctrl+Shift+S` | **Save to Drive**: saves the same file Download makes to your Google Drive, in the folder named next to it. Click the folder name to choose another (see [Google Drive](#google-drive)). |
+   | `⌘↵` / `Ctrl+Enter` | **New draft**: back to setup with a blank prompt. If the draft isn't exported yet, a small card asks first: `⌘S` download, `⌘C` copy or `⌘⇧S` save to Drive, then start new, `↵` discard, or `Esc` (or a click outside) to keep editing. |
 
 **Hardcore mode** (on by default) blocks everything that deletes text or moves back through it until the goal is reached:
 - Backspace and Delete with any modifier
@@ -37,7 +38,7 @@ Write or Explode separates drafting from editing, and it only does the drafting.
 
 As a backstop, the text must always start with the last accepted text, so even a non-cancelable IME edit gets reverted.
 
-**Safety net:** a draft in progress is never saved anywhere, because the risk of losing it is the point. A *completed* draft is saved to `localStorage` until you export or discard it, so a refresh or an accidental close doesn't lose it.
+**Safety net:** a draft in progress is never saved anywhere, because the risk of losing it is the point. A *completed* draft is saved to `localStorage` until you export it (copy, download or save to Drive) or discard it, so a refresh or an accidental close doesn't lose it.
 
 **Fixing typos:** with no backspace, typos pile up.
 
@@ -62,6 +63,16 @@ A misspelling that appears several times is one step, and the fix changes every 
 
 **Stats:** session history stays in `localStorage`. The start page shows your daily streak and the words kept this week.
 
+## Google Drive
+
+**Save to Drive** (`⌘⇧S`) uploads the finished draft as a `.md` or `.txt` file, the same one Download makes.
+
+- **Where it goes:** the folder named next to the button. Click it to choose one of your Drive folders. Until you do, or if the chosen folder is gone or won't take the file, drafts go to a **Write or Explode** folder the app makes in your Drive, and the message says so.
+- **Access:** the first save in a visit opens Google's sign-in window. The app asks only for the `drive.file` permission, which covers the files it makes and the folders you pick for it, not the rest of your Drive.
+- **Nothing is kept:** the Google access token stays in memory and is gone when the page closes. Only the chosen folder's name and ID are kept, in `localStorage`.
+- **Where it works:** on writeorexplode.com and `localhost`. It's hidden when you open `index.html` from disk and on preview URLs, because Google only accepts sign-ins from addresses registered with it.
+- **Testing mode:** while the Google app is in testing, only accounts listed as test users can save.
+
 ## Quick start
 
 Requires Node.js 22.12 or newer.
@@ -72,6 +83,8 @@ cd write-or-explode
 npm install
 npm run dev          # http://localhost:5173
 ```
+
+To choose a Drive folder locally, copy `.env.example` to `.env.local` and add a Google Picker API key. Without one, Save to Drive still works and uses the Write or Explode folder.
 
 Other scripts:
 
@@ -86,19 +99,17 @@ Other scripts:
 
 ## Deploying
 
-The live site is [writeorexplode.com](https://writeorexplode.com), served by [Cloudflare Workers static assets](https://developers.cloudflare.com/workers/static-assets/). `wrangler.jsonc` tells Cloudflare to serve `dist/` on that domain. There's no server code and no secrets.
+The live site is [writeorexplode.com](https://writeorexplode.com), served by [Cloudflare Workers static assets](https://developers.cloudflare.com/workers/static-assets/). `wrangler.jsonc` tells Cloudflare to serve `dist/` on that domain. There's no server code.
 
 Deploys run through Cloudflare's GitHub integration (*Workers Builds*). Every push to `main` builds and goes live:
 
 - **Build command:** `npm run build`
 - **Deploy command:** `npx wrangler deploy`
-- **Build variable:** `NODE_VERSION` = `22`
+- **Build variables:** `NODE_VERSION` = `22`, and `VITE_GOOGLE_PICKER_API_KEY` for choosing a Drive folder. That key ends up in the page, as Picker keys always do, so it's restricted in Google Cloud to this site and to the Picker API.
 
 To deploy by hand instead, run `npx wrangler login` once, then `npm run build && npx wrangler deploy`.
 
-**Forking?** Change `name` and the `routes` in `wrangler.jsonc` to your own domain, or delete `routes` to use a free `*.workers.dev` address. `dist/` is plain static files, so any static host works too.
-
-The Google Drive export that used to be here was removed for now. It's in the git history (up to commit `9f0db11`, `src/drive.ts`) if it comes back.
+**Forking?** Change `name` and the `routes` in `wrangler.jsonc` to your own domain, or delete `routes` to use a free `*.workers.dev` address. `dist/` is plain static files, so any static host works too. For Save to Drive, use your own Google Cloud project: set `CLIENT_ID` and `APP_ID` in `src/drive.ts`, and your domain in `isDriveOrigin`.
 
 ## Raspberry Pi (kiosk mode)
 
@@ -137,6 +148,8 @@ src/editor.ts         writing surface, danger fade, hide-text view
 src/richtext.ts       paragraph editor (contenteditable ↔ plain text), caret, typewriter scrolling
 src/progress.ts       progress bar and status line
 src/export.ts         copy, download, filenames
+src/drive.ts          Save to Drive: Drive API calls, chosen folder, app folder fallback
+src/google.ts         Google sign-in token and the folder Picker, loaded only when needed
 src/explosion.ts      the 8-bit explosion when a draft is lost
 src/icons.ts          favicons (inlined, so the build stays one file)
 src/assets/           logo (96×96, shown at 2×), defused bomb, favicons

@@ -92,7 +92,7 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 
 - [ ] Finish a session, then refresh. The Done screen comes back with the draft, including edits made on the Done screen.
 - [ ] Close the tab with an unexported draft. The browser asks for confirmation.
-- [ ] ⌘↵ (Ctrl+Enter) with an unexported draft: a card asks "Start a new draft?" over the dimmed draft, with the choices stacked (nothing wraps, on a phone too). **Esc** or a click outside keeps editing, with the caret back in the draft; **↵** discards and starts new; ⌘S / ⌘C export and then start new. Other keys do nothing while it asks.
+- [ ] ⌘↵ (Ctrl+Enter) with an unexported draft: a card asks "Start a new draft?" over the dimmed draft, with the choices stacked (nothing wraps, on a phone too). **Esc** or a click outside keeps editing, with the caret back in the draft; **↵** discards and starts new; ⌘S / ⌘C / ⌘⇧S export and then start new. Other keys do nothing while it asks.
 - [ ] After exporting, ⌘↵ goes straight to setup.
 - [ ] Copy or Download, then refresh. You're back on the setup screen with no prompt.
 - [ ] Mid-session (not yet complete), refresh. The draft is gone, by design.
@@ -103,6 +103,30 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 - [ ] Current Safari: all of the above.
 - [ ] Raspberry Pi: `npm run preview` + `chromium-browser --kiosk "http://localhost:5173/?fullscreen=1"`. The app fills the screen, typing feels responsive, and the fade is smooth.
 - [ ] Desktop: `?fullscreen=1` enters fullscreen on the first click or key press. The **Full screen** button and the **F** key toggle it on the setup and Done screens.
+
+## 8. Save to Google Drive
+
+**Setup:** put the Picker key in `.env.local` (see `.env.example`), run `npm run dev`, and open http://localhost:5173 in Chrome, signed in to a Google account that's listed as a test user. A *Drive test* title and a 50-word goal keep it quick.
+
+- [ ] Finish a draft. The bar shows **⌘⇧S Save to Drive** and **to Write or Explode**. The built `dist/index.html` opened from disk shows neither, and neither does a preview URL.
+- [ ] Press ⌘⇧S (Ctrl+Shift+S). Google's window asks for access to "files this app uses" only. Allow it. The bar says "Saved to Write or Explode in your Drive ✓ Open in Drive", and the link stays until you type. The link opens the file. It has the same name and content as the file ⌘S downloads, and the Write or Explode folder is in My Drive.
+- [ ] Edit the draft and press ⌘⇧S again. There's no sign-in window this time, a second file appears in the same folder, and there's still only one Write or Explode folder.
+- [ ] **The folder check (please note the result in the PR).** In Drive, make a folder yourself, such as *WoE test*. Click **to Write or Explode**: the Picker shows only folders. Pick *WoE test*; the bar now says **to WoE test**. Press ⌘⇧S, then note which happened:
+  - **A:** the file is in *WoE test*, and the bar says "Saved to WoE test ✓".
+  - **B:** the bar says "Couldn't save to WoE test … so it's in Write or Explode instead", and the folder choice goes back to Write or Explode.
+- [ ] Cancel the Picker: nothing changes.
+- [ ] Choose a folder, delete it in Drive, then save. The bar says it couldn't save there and saved to Write or Explode instead, and the folder choice goes back to Write or Explode.
+- [ ] Put the Write or Explode folder in the trash, then save. A new Write or Explode folder is made.
+- [ ] Close Google's window without choosing: "Google sign-in was closed, so nothing was saved." Untick the Drive box: "Drive access wasn't allowed. Tick the Drive box…".
+- [ ] Block pop-ups for localhost, then save in a new tab: the bar says the window was blocked. Allow pop-ups and it works.
+- [ ] DevTools → Network → Offline, then save: "You're offline. Download instead."
+- [ ] Remove the app at myaccount.google.com/connections, then save in the same tab: "Your Google sign-in ran out. Press ⌘⇧S to sign in again." Press it: Google asks again and the save works.
+- [ ] Sign in with an account that isn't a test user. Google blocks it, the bar says access wasn't allowed, and the draft is still there.
+- [ ] ⌘↵ with an unsaved draft: the card shows **⌘⇧S Save to Drive, then start new**. It saves, then opens the start page.
+- [ ] Safari: the first two checks and the folder check.
+- [ ] **Firefox and Edge:** Ctrl+Shift+S (⌘⇧S on a Mac) saves to Drive instead of opening the browser's screenshot or Web Capture tool.
+- [ ] Raspberry Pi kiosk (`http://localhost:5173/?fullscreen=1`): Google's window opens, closes itself after you allow access, and the save works.
+- [ ] After the deploy, on https://writeorexplode.com: the first two checks and the folder check.
 
 ## Extras
 
