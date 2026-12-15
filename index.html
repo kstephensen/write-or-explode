@@ -39,43 +39,47 @@
             </button>
           </div>
 
-          <div id="settings" class="settings" hidden>
-            <fieldset class="setting">
-              <legend>Goal</legend>
-              <div class="setting-body">
-                <div class="goal-row">
-                  <input id="goal-amount" name="amount" type="number" inputmode="numeric" required aria-label="Goal amount" />
-                  <div class="segmented" role="radiogroup" aria-label="Goal type">
-                    <label><input type="radio" name="goalType" value="minutes" /><span>minutes</span></label>
-                    <label><input type="radio" name="goalType" value="words" /><span>words</span></label>
+          <div id="settings" class="settings" inert>
+            <div class="settings-clip">
+              <div class="settings-body">
+                <fieldset class="setting">
+                  <legend>Goal</legend>
+                  <div class="setting-body">
+                    <div class="goal-row">
+                      <input id="goal-amount" name="amount" type="number" inputmode="numeric" required aria-label="Goal amount" />
+                      <div class="segmented" role="radiogroup" aria-label="Goal type">
+                        <label><input type="radio" name="goalType" value="minutes" /><span>minutes</span></label>
+                        <label><input type="radio" name="goalType" value="words" /><span>words</span></label>
+                      </div>
+                    </div>
+                    <p class="hint" id="goal-hint"></p>
+                  </div>
+                </fieldset>
+
+                <div class="setting">
+                  <label for="grace">Grace</label>
+                  <div class="setting-body">
+                    <div class="grace-row">
+                      <input id="grace" name="grace" type="range" min="3" max="15" step="1" />
+                      <output id="grace-out" for="grace"></output>
+                    </div>
+                    <p class="hint">Stop typing this long and the draft is deleted.</p>
                   </div>
                 </div>
-                <p class="hint" id="goal-hint"></p>
-              </div>
-            </fieldset>
 
-            <div class="setting">
-              <label for="grace">Grace</label>
-              <div class="setting-body">
-                <div class="grace-row">
-                  <input id="grace" name="grace" type="range" min="3" max="15" step="1" />
-                  <output id="grace-out" for="grace"></output>
+                <div class="setting">
+                  <span class="setting-label" aria-hidden="true">Rules</span>
+                  <div class="setting-body toggles">
+                    <label class="toggle">
+                      <input id="hardcore" name="hardcore" type="checkbox" />
+                      <span class="toggle-text"><strong>Hardcore</strong> No backspace, no arrows, no paste, no going back.</span>
+                    </label>
+                    <label class="toggle">
+                      <input id="hide-text" name="hideText" type="checkbox" />
+                      <span class="toggle-text"><strong>Hide text</strong> Show only the line you’re on.</span>
+                    </label>
+                  </div>
                 </div>
-                <p class="hint">Stop typing this long and the draft is deleted.</p>
-              </div>
-            </div>
-
-            <div class="setting">
-              <span class="setting-label" aria-hidden="true">Rules</span>
-              <div class="setting-body toggles">
-                <label class="toggle">
-                  <input id="hardcore" name="hardcore" type="checkbox" />
-                  <span class="toggle-text"><strong>Hardcore</strong> No backspace, no arrows, no paste, no going back.</span>
-                </label>
-                <label class="toggle">
-                  <input id="hide-text" name="hideText" type="checkbox" />
-                  <span class="toggle-text"><strong>Hide text</strong> Show only the line you’re on.</span>
-                </label>
               </div>
             </div>
           </div>

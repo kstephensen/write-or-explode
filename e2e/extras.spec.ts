@@ -15,7 +15,9 @@ test("the start page shows the settings as one line; Change opens them", async (
   await open(page, { goalType: "minutes", amount: 15, grace: 5, hardcore: true });
   await expect(page.locator("#settings")).toBeHidden();
   await expect(page.locator("#setup-summary")).toHaveText("15 minutes · 5s grace · hardcore");
-  await page.getByRole("button", { name: /Change/ }).click();
+  await page.locator("#btn-adjust").focus();
+  await page.keyboard.press("Enter"); // from the keyboard, focus moves into the settings
+  await expect(page.locator("#settings")).toBeVisible();
   await expect(page.locator("#goal-amount")).toBeFocused();
   await page.locator("#goal-amount").fill("20");
   await page.locator("#goal-amount").press("Tab");
