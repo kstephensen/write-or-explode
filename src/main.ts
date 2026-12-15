@@ -1,4 +1,5 @@
 import "./styles.css";
+import { initAccount } from "./account";
 import { CommandBar, isMod, keyLabel, type Command, type TypoCounts } from "./commandBar";
 import {
   APP_FOLDER_NAME,
@@ -1001,6 +1002,7 @@ if (new URLSearchParams(location.search).get("fullscreen") === "1") {
 // ---------- Boot ----------
 
 installIcons();
+void initAccount($("#account"));
 
 renderSetup();
 const saved = loadCompletedDraft();

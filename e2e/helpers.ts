@@ -7,6 +7,8 @@ export interface SetupOptions {
   hardcore?: boolean;
   hideText?: boolean;
   title?: string;
+  /** Runs before the page loads, e.g. to stub /api or Google. Its routes win over the default /api 404. */
+  beforeLoad?: (page: Page) => Promise<void>;
 }
 
 /** Fresh app with a controllable clock and saved settings. */
@@ -28,6 +30,9 @@ export async function open(page: Page, opts: SetupOptions = {}, query = ""): Pro
       sessionStorage.setItem("seeded", "1");
     }
   }, settings);
+  // No API in these tests unless a test stubs it: the dev server never proxies to a real Worker.
+  await page.route("**/api/**", (route) => route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" }));
+  await opts.beforeLoad?.(page);
   await page.goto("/" + query);
 }
 
