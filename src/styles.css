@@ -611,7 +611,7 @@ input[type="text"]:focus {
   margin-left: 0.6rem;
 }
 
-/* The best day's box holds a pixel crown (9 by 6 pixels), outlined in the card's color so it
+/* The best day's box holds a pixel crown (7 by 5 pixels, so it has a pixel of room on each side), outlined in the card's color so it
    stands out from the box's own shade. */
 .heat-cell.best {
   display: inline-grid;
@@ -622,9 +622,9 @@ input[type="text"]:focus {
 .crown {
   content: "";
   display: inline-block;
-  width: 9px;
-  height: 6px;
-  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 6' shape-rendering='crispEdges'><path fill='%23f2c14e' d='M0 0h1v1H0zM4 0h1v1H4zM8 0h1v1H8zM0 1h2v1H0zM3 1h3v1H3zM7 1h2v1H7zM0 2h9v1H0zM0 3h4v1H0zM5 3h4v1H5zM0 4h9v1H0z'/><path fill='%23e84838' d='M4 3h1v1H4z'/><path fill='%23b8862b' d='M0 5h9v1H0z'/></svg>") center / 100% 100% no-repeat;
+  width: 7px;
+  height: 5px;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 5' shape-rendering='crispEdges'><path fill='%23f2c14e' d='M0 0h1v1H0zM3 0h1v1H3zM6 0h1v1H6zM0 1h2v1H0zM3 1h1v1H3zM5 1h2v1H5zM0 2h3v1H0zM4 2h3v1H4zM0 3h7v1H0z'/><path fill='%23e84838' d='M3 2h1v1H3z'/><path fill='%23b8862b' d='M0 4h7v1H0z'/></svg>") center / 100% 100% no-repeat;
   image-rendering: pixelated;
   filter: drop-shadow(1px 0 0 var(--pop-bg)) drop-shadow(-1px 0 0 var(--pop-bg)) drop-shadow(0 -1px 0 var(--pop-bg));
 }
