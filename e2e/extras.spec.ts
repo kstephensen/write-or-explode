@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import prompts from "../src/setup/prompts.json" with { type: "json" };
 import { editor, open, start, words } from "./helpers";
@@ -11,77 +12,103 @@ test("Random prompt fills the title from the prompt list and is remembered", asy
   await expect(page.locator("#title")).toHaveValue(title);
 });
 
-test("the start page explains the app and links Privacy and Terms, signed out", async ({ page }) => {
+test("a long prompt wraps so all of it shows, and stays one line of text", async ({ page }) => {
+  await open(page);
+  const title = page.locator("#title");
+  const oneLine = await title.evaluate((el) => el.clientHeight);
+  await title.fill("If you could send one letter to yourself ten years ago,\nbut only one paragraph long, what would you warn about and what would you leave alone?");
+  await expect(title).toHaveValue(/ten years ago, but only/);
+  const { client, scroll } = await title.evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }));
+  expect(client).toBeGreaterThan(oneLine);
+  expect(scroll).toBeLessThanOrEqual(client + 1);
+});
+
+test("the home page explains the app and links Privacy and Terms, signed out", async ({ page }) => {
   await open(page);
   const about = page.getByRole("region", { name: "About Write or Explode" });
   await expect(about).toBeVisible();
-  await expect(about).toContainText("Sign in with Google");
+  await expect(about).toContainText("Signing in with Google is optional");
   await expect(about).toContainText("Save to Drive");
-  await expect(about.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
-  await expect(about.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
+  await expect(page.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
 });
 
-test("the start page shows the settings as one line; Change opens them", async ({ page }) => {
-  await open(page, { goalType: "minutes", amount: 15, grace: 5, hardcore: true });
-  await expect(page.locator("#settings")).toBeHidden();
-  await expect(page.locator("#setup-summary")).toHaveText("15 minutes · 5s grace · hardcore");
-  await page.locator("#btn-adjust").focus();
-  await page.keyboard.press("Space"); // from the keyboard, focus moves into the settings
-  await expect(page.locator("#settings")).toBeVisible();
-  await expect(page.locator("#goal-amount")).toBeFocused();
-  await page.locator("#goal-amount").fill("20");
-  await page.locator("#goal-amount").press("Tab");
-  await page.getByLabel(/Hide text/).check();
-  await expect(page.locator("#setup-summary")).toHaveText("20 minutes · 5s grace · hardcore · hidden text");
-  await page.getByLabel(/Hide text/).press("Escape");
-  await expect(page.locator("#settings")).toBeHidden();
-  await expect(page.locator("#btn-adjust")).toBeFocused();
-});
+const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("woe.settings")!));
 
-test("Enter starts writing, from the prompt or from nowhere in particular", async ({ page }) => {
+test("the home page is ready to type: the first keystroke starts writing and hides everything else", async ({ page }) => {
   await open(page);
+  await expect(editor(page)).toBeFocused();
+  await expect(page.locator("#setup-form")).toBeVisible();
+  await expect(page.locator("#about")).toBeVisible();
+  await page.keyboard.type("Hello");
+  await expect(page.locator("#screen-writing")).toHaveAttribute("data-phase", "writing");
+  await expect(page.locator("#setup-form")).toBeHidden();
+  await expect(page.locator("#about")).toBeHidden();
+  await expect(page.locator("#title")).toHaveJSProperty("readOnly", true);
+});
+
+test("the settings bar: a click picks a preset, and custom takes any value in range", async ({ page }) => {
+  await open(page, { goalType: "minutes", amount: 15, grace: 5 });
+  await expect(page.getByRole("radio", { name: "15", exact: true })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "5s", exact: true })).toBeChecked();
+  await page.getByRole("radio", { name: "30", exact: true }).click();
+  expect(await saved(page)).toMatchObject({ goalType: "minutes", minutes: 30 });
+
+  await page.getByRole("radio", { name: "words", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "500", exact: true })).toBeChecked();
+  await page.locator("#goal-amount").fill("750");
+  await page.locator("#goal-amount").press("Enter"); // on to the draft, keeping the value
+  await expect(editor(page)).toBeFocused();
+  await expect(page.locator("#goal-amount")).toHaveValue("750");
+  await expect(page.locator("#goal-presets input:checked")).toHaveCount(0);
+  expect(await saved(page)).toMatchObject({ goalType: "words", words: 750, minutes: 30 });
+
+  await page.getByRole("radio", { name: "minutes", exact: true }).click(); // each goal type keeps its own amount
+  await expect(page.getByRole("radio", { name: "30", exact: true })).toBeChecked();
+  await expect(page.locator("#goal-amount")).toHaveValue("");
+});
+
+test("Enter in the prompt goes on to the draft, and a letter typed on a setting starts writing", async ({ page }) => {
+  await open(page, { hardcore: true });
   await page.locator("#title").fill("Harbor");
   await page.locator("#title").press("Enter");
-  await expect(editor(page)).toBeVisible();
+  await expect(editor(page)).toBeFocused();
+  expect(await saved(page)).toMatchObject({ title: "Harbor" });
 
-  await open(page);
-  await page.locator("body").press("Enter");
-  await expect(editor(page)).toBeVisible();
+  await page.getByLabel("hardcore").focus();
+  await page.keyboard.type("x");
+  await expect(editor(page)).toHaveText("x");
+  await expect(page.locator("#screen-writing")).toHaveAttribute("data-phase", "writing");
+  expect(await saved(page)).toMatchObject({ hardcore: true, title: "Harbor" });
 });
 
-for (const target of ["#btn-adjust", "#btn-prompt", "#hardcore", "#grace"]) {
-  test(`Enter on ${target} starts writing and never opens or changes a setting`, async ({ page }) => {
-    await open(page, { hardcore: true });
-    if (target !== "#btn-adjust" && target !== "#btn-prompt") await page.locator("#btn-adjust").click();
-    await page.locator(target).focus();
-    await page.keyboard.press("Enter");
-    await expect(editor(page)).toBeVisible();
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("woe.settings")!));
-    expect(saved).toMatchObject({ hardcore: true, title: "" });
-  });
-}
+test("a setting changed on the home page applies to the session it starts", async ({ page }) => {
+  await open(page, { goalType: "words", amount: 500, grace: 15 });
+  await page.locator("#goal-amount").fill("50");
+  await page.locator("#goal-amount").press("Enter");
+  await editor(page).pressSequentially(words(50));
+  await expect(page.getByRole("heading", { name: "Done." })).toBeVisible();
+});
 
 test("settings are remembered between visits", async ({ page }) => {
   await open(page, { goalType: "minutes", amount: 15 });
-  await page.getByRole("button", { name: /Change/ }).click();
-  await page.getByText("words", { exact: true }).click();
+  await page.getByRole("radio", { name: "words", exact: true }).click();
   await page.locator("#goal-amount").fill("750");
-  await page.locator("#goal-amount").blur();
+  await page.locator("#goal-amount").press("Enter");
   await page.locator("#grace").fill("9");
-  await page.getByLabel(/Hide text/).check();
-  await page.getByLabel(/Hardcore/).uncheck();
+  await page.locator("#grace").press("Enter");
+  await page.getByLabel("hide text").check();
+  await page.getByLabel("hardcore").uncheck();
   await page.reload();
-  await page.getByRole("button", { name: /Change/ }).click();
-  await expect(page.locator('input[value="words"]')).toBeChecked();
+  await expect(page.getByRole("radio", { name: "words", exact: true })).toBeChecked();
   await expect(page.locator("#goal-amount")).toHaveValue("750");
   await expect(page.locator("#grace")).toHaveValue("9");
-  await expect(page.getByLabel(/Hide text/)).toBeChecked();
-  await expect(page.getByLabel(/Hardcore/)).not.toBeChecked();
+  await expect(page.getByLabel("hide text")).toBeChecked();
+  await expect(page.getByLabel("hardcore")).not.toBeChecked();
 });
 
 test("out-of-range goals are clamped", async ({ page }) => {
   await open(page, { goalType: "minutes" });
-  await page.getByRole("button", { name: /Change/ }).click();
   await page.locator("#goal-amount").fill("999");
   await page.locator("#goal-amount").blur();
   await expect(page.locator("#goal-amount")).toHaveValue("180");
@@ -102,8 +129,8 @@ test("a lost session is recorded but adds no words", async ({ page }) => {
   await start(page);
   await editor(page).pressSequentially("gone soon");
   await page.clock.runFor(3500);
-  await page.getByRole("button", { name: "Change settings" }).click();
-  await expect(page.locator("#settings")).toBeVisible(); // opens straight to the settings
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(page.locator("#setup-form")).toBeVisible(); // back on the home page
   await expect(page.locator("#stats")).toHaveText("0 day streak · 0 words this week");
   const history = await page.evaluate(() => JSON.parse(localStorage.getItem("woe.history")!));
   expect(history).toMatchObject([{ won: false, words: 2, goalType: "words", goalAmount: 500 }]);
@@ -113,7 +140,7 @@ test("full screen toggles from the button and ?fullscreen=1 enters on first gest
   test.skip(browserName !== "chromium", "headless WebKit has no Fullscreen API");
   await open(page, {}, "?fullscreen=1");
   expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
-  await page.locator(".setup").click({ position: { x: 5, y: 5 } });
+  await page.locator(".brand h1").click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
   await expect(page.locator("#btn-fullscreen")).toHaveText("Exit full screen");
   await page.locator("#btn-fullscreen").click();

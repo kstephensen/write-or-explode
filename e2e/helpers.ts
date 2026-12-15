@@ -36,9 +36,16 @@ export async function open(page: Page, opts: SetupOptions = {}, query = ""): Pro
   await page.goto("/" + query);
 }
 
+/** The home page is the writing page: the session is ready, and the first keystroke starts it. */
 export async function start(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Start writing" }).click();
-  await page.locator("#editor").waitFor();
+  await expectHome(page);
+  await page.locator("#editor").focus();
+}
+
+/** On the home page: an empty draft waiting for its first keystroke, with the settings around it. */
+export async function expectHome(page: Page): Promise<void> {
+  await expect(page.locator("#screen-writing")).toBeVisible();
+  await expect(page.locator("#screen-writing")).toHaveAttribute("data-phase", "ready");
 }
 
 export const editor = (page: Page) => page.locator("#editor");

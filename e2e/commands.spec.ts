@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "./test";
-import { cmd, expectText } from "./helpers";
+import { cmd, expectHome, expectText } from "./helpers";
 
 /** Open on the Done screen with a finished draft (real clock: the dictionary loads on a timer). */
 async function openWithDraft(page: Page, text: string): Promise<void> {
@@ -78,7 +78,7 @@ test("Cmd/Ctrl+Enter asks first when unexported: Esc keeps editing, Enter discar
 
   await page.keyboard.press("ControlOrMeta+Enter");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+  await expectHome(page);
 });
 
 test("from the confirm row, Cmd/Ctrl+S downloads then starts a new draft", async ({ page }) => {
@@ -87,7 +87,7 @@ test("from the confirm row, Cmd/Ctrl+S downloads then starts a new draft", async
   const dl = page.waitForEvent("download");
   await page.keyboard.press("ControlOrMeta+s");
   await dl;
-  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+  await expectHome(page);
 });
 
 test("the question is a card over the draft: a click outside keeps editing, and nothing leaks in", async ({ page }) => {
@@ -109,7 +109,7 @@ test("Cmd/Ctrl+Enter after exporting goes straight to a new draft", async ({ pag
   await page.keyboard.press("ControlOrMeta+s");
   await dl;
   await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
+  await expectHome(page);
 });
 
 test("auto-fix changes only clear typos, and Cmd/Ctrl+Z undoes it", async ({ page }) => {
