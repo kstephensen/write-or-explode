@@ -7,6 +7,11 @@ export function draftFilename(title: string, date: Date, ext: DownloadFormat): s
   return `${isoDate(date)}-${slugify(title) || "draft"}.${ext}`;
 }
 
+/** A Google Doc's name: "YYYY-MM-DD Title", or "YYYY-MM-DD Draft". */
+export function draftDocName(title: string, date: Date): string {
+  return `${isoDate(date)} ${title.trim() || "Draft"}`;
+}
+
 /**
  * Paragraphs are single line breaks in the editor. In files, separate them
  * with a blank line, which Markdown needs to see separate paragraphs and

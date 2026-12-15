@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { draftFileContent, draftFilename, mimeFor } from "../src/export";
+import { draftDocName, draftFileContent, draftFilename, mimeFor } from "../src/export";
 import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, saveCompletedDraft } from "../src/storage";
 
 const date = new Date(2026, 11, 14, 9, 30);
+
+describe("draftDocName", () => {
+  it("is the date and the title, or Draft", () => {
+    const d = new Date(2026, 11, 14, 10);
+    expect(draftDocName("  The Harbor ", d)).toBe("2026-12-14 The Harbor");
+    expect(draftDocName("", d)).toBe("2026-12-14 Draft");
+  });
+});
 
 describe("draftFilename", () => {
   it("uses the date and slugified title", () => {

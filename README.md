@@ -24,7 +24,7 @@ Write or Explode separates drafting from editing, and it only does the drafting.
    | `⌥S` / `Alt+S` | **Review**: go through typos one at a time |
    | `⌘C` / `Ctrl+C` with nothing selected | **Copy all**: the exact draft as plain text (with a selection, it copies just that) |
    | `⌘S` / `Ctrl+S` | **Download**: `YYYY-MM-DD-<title-slug or "draft">.md` (title as an H1), or `.txt` (toggle next to it, remembered). Paragraphs are separated by a blank line. |
-   | `⌘⇧S` / `Ctrl+Shift+S` | **Save to Drive**: saves the same file Download makes to your Google Drive, in the folder named next to it. Click the folder name to choose another (see [Google Drive](#google-drive)). |
+   | `⌘⇧S` / `Ctrl+Shift+S` | **Save to Drive**: saves the draft to your Google Drive as a Google Doc. Hover the button to see the folder, open it, or change it (see [Google Drive](#google-drive)). |
    | `⌘↵` / `Ctrl+Enter` | **New draft**: back to setup with a blank prompt. If the draft isn't exported yet, a small card asks first: `⌘S` download, `⌘C` copy or `⌘⇧S` save to Drive, then start new, `↵` discard, or `Esc` (or a click outside) to keep editing. |
 
 **Hardcore mode** (on by default) blocks everything that deletes text or moves back through it until the goal is reached:
@@ -65,9 +65,9 @@ A misspelling that appears several times is one step, and the fix changes every 
 
 ## Google Drive
 
-**Save to Drive** (`⌘⇧S`) uploads the finished draft as a `.md` or `.txt` file, the same one Download makes.
+**Save to Drive** (`⌘⇧S`) saves the finished draft as a **Google Doc**, named like *2026-12-15 Title*. Drive makes it from the same Markdown Download's `.md` makes, so the title becomes the Doc's heading. To keep a Markdown or text file, use Download.
 
-- **Where it goes:** the folder named next to the button. Click it to choose one of your Drive folders. Until you do, or if the chosen folder is gone or won't take the file, drafts go to a **Write or Explode** folder the app makes in your Drive, and the message says so.
+- **Where it goes:** a **Write or Explode** folder the app makes in your Drive, until you choose another. Hover (or tab to) Save to Drive for a small card: the folder, **Open** to open it in Drive, **Change** to pick another with Google's folder picker (it starts in My Drive), and when this draft was saved there. Changing the folder after a save moves that Doc there too, and later saves go there. If the chosen folder is gone or won't take a file, it goes to Write or Explode instead, and the message says so.
 - **Access:** the first save in a visit opens Google's sign-in window. The app asks only for the `drive.file` permission, which covers the files it makes and the folders you pick for it, not the rest of your Drive.
 - **Nothing is kept:** the Google access token stays in memory and is gone when the page closes. Only the chosen folder's name and ID are kept, in `localStorage`.
 - **Where it works:** on writeorexplode.com and `localhost`. It's hidden when you open `index.html` from disk and on preview URLs, because Google only accepts sign-ins from addresses registered with it.
@@ -105,7 +105,7 @@ Deploys run through Cloudflare's GitHub integration (*Workers Builds*). Every pu
 
 - **Build command:** `npm run build`
 - **Deploy command:** `npx wrangler deploy`
-- **Build variables:** `NODE_VERSION` = `22`, and `VITE_GOOGLE_PICKER_API_KEY` for choosing a Drive folder. That key ends up in the page, as Picker keys always do, so it's restricted in Google Cloud to this site and to the Picker API.
+- **Build variables:** `NODE_VERSION` = `22`, and `VITE_GOOGLE_PICKER_API_KEY` for choosing a Drive folder. That key ends up in the page, as Picker keys always do, so it's restricted in Google Cloud: to this site, `http://localhost/*` and `https://docs.google.com/*` (the Picker runs in an iframe there), and to the Picker and Drive APIs.
 
 To deploy by hand instead, run `npx wrangler login` once, then `npm run build && npx wrangler deploy`.
 

@@ -152,6 +152,8 @@ describe("pickFolder", () => {
       setSelectFolderEnabled: (v: boolean) => (calls.push(["setSelectFolderEnabled", v]), view),
       setIncludeFolders: (v: boolean) => (calls.push(["setIncludeFolders", v]), view),
       setMimeTypes: (v: string) => (calls.push(["setMimeTypes", v]), view),
+      setParent: (v: string) => (calls.push(["setParent", v]), view),
+      setMode: (v: string) => (calls.push(["setMode", v]), view),
     };
     let cb: (d: typeof reply) => void = () => {};
     const builder: Record<string, unknown> = {};
@@ -170,20 +172,23 @@ describe("pickFolder", () => {
         PickerBuilder: function () {
           return builder;
         } as unknown as new () => never,
-        ViewId: { FOLDERS: "folders" },
+        ViewId: { DOCS: "docs" },
+        DocsViewMode: { LIST: "list" },
         Action: { PICKED: "picked", CANCEL: "cancel" },
       },
     };
     return calls;
   }
 
-  it("shows folders only, with the app ID, key and token, and returns the pick", async () => {
+  it("shows folders only, starting in My Drive, with the app ID, key and token, and returns the pick", async () => {
     vi.stubEnv("VITE_GOOGLE_PICKER_API_KEY", "the-key");
     const calls = fakePicker({ action: "picked", docs: [{ id: "F1", name: "Essays" }] });
     expect(await pickFolder("tok")).toEqual({ id: "F1", name: "Essays" });
     expect(calls).toEqual(
       expect.arrayContaining([
-        ["DocsView", "folders"],
+        ["DocsView", "docs"],
+        ["setParent", "root"],
+        ["setMode", "list"],
         ["setSelectFolderEnabled", true],
         ["setIncludeFolders", true],
         ["setMimeTypes", "application/vnd.google-apps.folder"],

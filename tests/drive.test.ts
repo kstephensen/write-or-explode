@@ -5,10 +5,12 @@ import {
   describeError,
   DriveError,
   ensureAppFolder,
+  folderLink,
+  GOOGLE_DOC_MIME,
   isDriveOrigin,
   loadChosenFolder,
+  moveFile,
   multipartBody,
-  safeDriveLink,
   saveChosenFolder,
   saveToDrive,
   uploadFile,
@@ -35,7 +37,7 @@ const err = (status: number, reason?: string): Reply => ({
   body: { error: { code: status, message: "x", errors: reason ? [{ reason }] : [] } },
 });
 const FILE = { name: "2026-12-14-essay.md", content: "# Essay\n\nHello.\n", mimeType: "text/markdown" };
-const UPLOADED = { id: "FILE1", name: FILE.name, webViewLink: "https://drive.google.com/file/d/FILE1/view" };
+const UPLOADED = { id: "FILE1", name: FILE.name };
 
 /** The JSON metadata part of a multipart upload body. */
 function metadataOf(c: Call): { name: string; mimeType: string; parents: string[] } {
@@ -101,7 +103,7 @@ describe("uploadFile", () => {
     const url = new URL(calls[0].url);
     expect(url.origin + url.pathname).toBe("https://www.googleapis.com/upload/drive/v3/files");
     expect(url.searchParams.get("uploadType")).toBe("multipart");
-    expect(url.searchParams.get("fields")).toBe("id,name,webViewLink");
+    expect(url.searchParams.get("fields")).toBe("id,name");
     expect(calls[0].init.method).toBe("POST");
     const headers = calls[0].init.headers as Record<string, string>;
     expect(headers.Authorization).toBe("Bearer tok");
@@ -238,12 +240,38 @@ describe("saveToDrive", () => {
   });
 });
 
-describe("safeDriveLink", () => {
-  it("only passes Google Drive and Docs links", () => {
-    expect(safeDriveLink("https://drive.google.com/file/d/X/view")).toBe("https://drive.google.com/file/d/X/view");
-    expect(safeDriveLink("https://docs.google.com/document/d/X")).toBe("https://docs.google.com/document/d/X");
-    expect(safeDriveLink("javascript:alert(1)")).toBeNull();
-    expect(safeDriveLink("https://drive.google.com.evil.test/")).toBeNull();
-    expect(safeDriveLink(undefined)).toBeNull();
+describe("Google Docs", () => {
+  it("asks Drive to make a Doc from the Markdown", async () => {
+    const { fn, calls } = mockFetch([{ body: UPLOADED }]);
+    await uploadFile("tok", { ...FILE, name: "2026-12-14 Essay", convertTo: GOOGLE_DOC_MIME }, "PARENT", fn);
+    expect(metadataOf(calls[0])).toEqual({ name: "2026-12-14 Essay", mimeType: GOOGLE_DOC_MIME, parents: ["PARENT"] });
+    expect(calls[0].init.body).toContain("Content-Type: text/markdown; charset=UTF-8\r\n\r\n# Essay");
+  });
+
+});
+
+describe("moveFile", () => {
+  it("moves the file from one folder to another", async () => {
+    const { fn, calls } = mockFetch([{ body: UPLOADED }]);
+    expect(await moveFile("tok", "FILE1", "APP", "PICKED", fn)).toEqual(UPLOADED);
+    const url = new URL(calls[0].url);
+    expect(route(calls[0])).toBe("PATCH /drive/v3/files/FILE1");
+    expect(url.searchParams.get("addParents")).toBe("PICKED");
+    expect(url.searchParams.get("removeParents")).toBe("APP");
+    expect((calls[0].init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+  });
+
+  it("throws a DriveError when Drive refuses", async () => {
+    const { fn } = mockFetch([err(403, "insufficientFilePermissions")]);
+    await expect(moveFile("tok", "FILE1", "APP", "PICKED", fn)).rejects.toBeInstanceOf(DriveError);
+  });
+});
+
+describe("folderLink", () => {
+  it("links to the folder in Drive, only for plain Drive IDs", () => {
+    expect(folderLink("1AbC-d_9")).toBe("https://drive.google.com/drive/folders/1AbC-d_9");
+    expect(folderLink("../x")).toBeNull();
+    expect(folderLink("a?b")).toBeNull();
+    expect(folderLink("")).toBeNull();
   });
 });

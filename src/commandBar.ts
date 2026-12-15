@@ -32,10 +32,16 @@ export interface AutoFixItem {
 export interface DriveState {
   /** Drive works here (a registered origin, not file://). */
   available: boolean;
-  /** The build has a Picker key, so a folder can be chosen. */
-  canChooseFolder: boolean;
-  folderName: string;
+  /** A save or folder pick is in progress. */
   busy: boolean;
+  /** The build has a Picker key, so the folder can be changed. */
+  canChooseFolder: boolean;
+  /** Where the next save goes. */
+  folderName: string;
+  /** That folder in Drive, once it exists. */
+  folderHref: string | null;
+  /** When this draft was last saved there, if it was. */
+  savedAt: Date | null;
 }
 
 export interface TypoCounts {
@@ -100,7 +106,7 @@ export class CommandBar {
     });
     // Keep focus (and the caret) in the draft when a command is clicked.
     this.root.addEventListener("mousedown", (e) => {
-      if ((e.target as HTMLElement).closest(".cmd")) e.preventDefault();
+      if ((e.target as HTMLElement).closest(".cmd, button.pop-link")) e.preventDefault();
     });
     this.root.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-cmd]");
@@ -164,6 +170,8 @@ export class CommandBar {
       if (!list.contains(e.relatedTarget as Node)) onPeek(null);
     });
 
+    // Hover (or focus) Save to Drive to see where it saves, open that folder, or change it.
+    hoverCard($("#drive-group", this.root), $("#drive-preview", this.root));
     $("#fix-list").addEventListener("change", (e) => {
       const box = e.target as HTMLInputElement;
       if (box.dataset.key) onToggleFix(box.dataset.key, box.checked);
@@ -238,16 +246,22 @@ export class CommandBar {
     note.textContent = t.loading ? "Checking spelling…" : "No typos";
   }
 
-  /** Show or hide Save to Drive and its folder, here and in the new-draft card. */
+  /** Show or hide Save to Drive, here and in the new-draft card, and fill in its card. */
   setDrive(d: DriveState): void {
     $("#drive-group", this.root).hidden = !d.available;
     $("#drive-new", this.confirmDialog).hidden = !d.available;
-    const folder = $<HTMLButtonElement>("#drive-folder", this.root);
-    folder.hidden = !d.available || !d.canChooseFolder;
-    $("#drive-folder-name", folder).textContent = d.folderName;
-    const label = `Choose a Drive folder (now: ${d.folderName})`;
-    folder.title = label;
-    folder.setAttribute("aria-label", label);
+    $("#drive-folder-name", this.root).textContent = d.folderName;
+    const open = $<HTMLAnchorElement>("#drive-open", this.root);
+    open.hidden = !d.folderHref;
+    if (d.folderHref) open.href = d.folderHref;
+    else open.removeAttribute("href");
+    open.setAttribute("aria-label", `Open ${d.folderName} in Google Drive`);
+    const change = $("#drive-change", this.root);
+    change.hidden = !d.canChooseFolder;
+    change.setAttribute("aria-label", "Change the Drive folder");
+    $("#drive-saved", this.root).textContent = d.savedAt
+      ? `This draft was saved here at ${d.savedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+      : "Not saved there yet.";
     const save = $<HTMLButtonElement>('[data-cmd="drive"]', this.root);
     save.setAttribute("aria-disabled", String(d.busy));
     save.classList.toggle("busy", d.busy);
@@ -296,4 +310,39 @@ export class CommandBar {
     }
     return f;
   }
+}
+
+/**
+ * Show `card` while the mouse is over `wrap` or focus is in it. It stays a
+ * moment after the mouse leaves, so it can be reached, and Esc closes it.
+ */
+function hoverCard(wrap: HTMLElement, card: HTMLElement): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let hovering = false;
+  const show = () => {
+    clearTimeout(timer);
+    card.hidden = false;
+  };
+  const hide = (delay: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!hovering && !wrap.contains(document.activeElement)) card.hidden = true;
+    }, delay);
+  };
+  wrap.addEventListener("mouseenter", () => {
+    hovering = true;
+    show();
+  });
+  wrap.addEventListener("mouseleave", () => {
+    hovering = false;
+    hide(250);
+  });
+  wrap.addEventListener("focusin", show);
+  wrap.addEventListener("focusout", () => hide(0));
+  wrap.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !card.hidden) {
+      e.stopPropagation();
+      card.hidden = true;
+    }
+  });
 }

@@ -33,7 +33,14 @@ describe("Save to Drive in the bar", () => {
     return new CommandBar(() => {}, () => {});
   }
   const shown = (sel: string) => !document.querySelector<HTMLElement>(sel)!.hidden;
-  const state = { available: true, canChooseFolder: true, folderName: "Write or Explode", busy: false };
+  const state = {
+    available: true,
+    busy: false,
+    canChooseFolder: true,
+    folderName: "Write or Explode",
+    folderHref: null as string | null,
+    savedAt: null as Date | null,
+  };
 
   it("is hidden, with the card's Drive row, where Drive can't work", () => {
     bar().setDrive({ ...state, available: false });
@@ -42,19 +49,43 @@ describe("Save to Drive in the bar", () => {
     expect(document.querySelector("#confirm-why")!.textContent).toBe("This one hasn’t been copied or downloaded yet.");
   });
 
-  it("shows the folder it saves to, and hides Choose folder without a Picker key", () => {
+  it("shows one Save to Drive button, with its folder in a card", () => {
     const b = bar();
-    b.setDrive({ ...state, folderName: "Essays" });
+    b.setDrive(state);
     expect(shown("#drive-group")).toBe(true);
     expect(shown("#drive-new")).toBe(true);
-    expect(shown("#drive-folder")).toBe(true);
-    expect(document.querySelector("#drive-folder")!.textContent).toBe("to Essays");
-    expect(document.querySelector("#drive-folder")!.getAttribute("aria-label")).toBe("Choose a Drive folder (now: Essays)");
+    expect(document.querySelectorAll("#drive-group > button")).toHaveLength(1);
     expect(document.querySelector("#confirm-why")!.textContent).toContain("saved to Drive");
+    expect(document.querySelector("#drive-folder-name")!.textContent).toBe("Write or Explode");
+    expect(shown("#drive-open")).toBe(false); // the app's folder isn't made yet
+    expect(shown("#drive-change")).toBe(true);
+    expect(document.querySelector("#drive-saved")!.textContent).toBe("Not saved there yet.");
 
-    b.setDrive({ ...state, canChooseFolder: false });
-    expect(shown("#drive-group")).toBe(true);
-    expect(shown("#drive-folder")).toBe(false);
+    b.setDrive({
+      ...state,
+      folderName: "Essays",
+      folderHref: "https://drive.google.com/drive/folders/PICKED",
+      savedAt: new Date(2026, 11, 15, 9, 5),
+      canChooseFolder: false,
+    });
+    expect(document.querySelector("#drive-folder-name")!.textContent).toBe("Essays");
+    expect(shown("#drive-open")).toBe(true);
+    expect(document.querySelector("#drive-open")!.getAttribute("href")).toBe("https://drive.google.com/drive/folders/PICKED");
+    expect(shown("#drive-change")).toBe(false);
+    expect(document.querySelector("#drive-saved")!.textContent).toMatch(/^This draft was saved here at 9:05/);
+  });
+
+  it("shows the card on hover and focus, and Esc closes it", () => {
+    const b = bar();
+    b.setDrive(state);
+    const group = document.querySelector<HTMLElement>("#drive-group")!;
+    expect(shown("#drive-preview")).toBe(false);
+    group.dispatchEvent(new MouseEvent("mouseenter"));
+    expect(shown("#drive-preview")).toBe(true);
+    group.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(shown("#drive-preview")).toBe(false);
+    group.querySelector("button")!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(shown("#drive-preview")).toBe(true);
   });
 
   it("keeps a message with a link until the next one", () => {

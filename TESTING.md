@@ -108,13 +108,14 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 
 **Setup:** put the Picker key in `.env.local` (see `.env.example`), run `npm run dev`, and open http://localhost:5173 in Chrome, signed in to a Google account that's listed as a test user. A *Drive test* title and a 50-word goal keep it quick.
 
-- [ ] Finish a draft. The bar shows **⌘⇧S Save to Drive** and **to Write or Explode**. The built `dist/index.html` opened from disk shows neither, and neither does a preview URL.
-- [ ] Press ⌘⇧S (Ctrl+Shift+S). Google's window asks for access to "files this app uses" only. Allow it. The bar says "Saved to Write or Explode in your Drive ✓ Open in Drive", and the link stays until you type. The link opens the file. It has the same name and content as the file ⌘S downloads, and the Write or Explode folder is in My Drive.
-- [ ] Edit the draft and press ⌘⇧S again. There's no sign-in window this time, a second file appears in the same folder, and there's still only one Write or Explode folder.
-- [ ] **The folder check (please note the result in the PR).** In Drive, make a folder yourself, such as *WoE test*. Click **to Write or Explode**: the Picker shows only folders. Pick *WoE test*; the bar now says **to WoE test**. Press ⌘⇧S, then note which happened:
-  - **A:** the file is in *WoE test*, and the bar says "Saved to WoE test ✓".
-  - **B:** the bar says "Couldn't save to WoE test … so it's in Write or Explode instead", and the folder choice goes back to Write or Explode.
-- [ ] Cancel the Picker: nothing changes.
+- [ ] Finish a draft. The bar shows **⌘⇧S Save to Drive**. Hover it: a card says "Saves to 📁 Write or Explode", with **Change**, and "Not saved there yet." (no **Open** until that folder exists). The built `dist/index.html` opened from disk doesn't show the button, and neither does a preview URL.
+- [ ] Press ⌘⇧S (Ctrl+Shift+S). Google's window asks for access to "files this app uses" only. Allow it. The bar says "Saved to 📁 Write or Explode ✓" and it fades after a few seconds. Hover the button: **Open** opens the Write or Explode folder (in My Drive) in a new tab, and the card says when this draft was saved. The file is a **Google Doc** named like *2026-12-15 Drive test*, with the title as its heading and the paragraphs of the draft.
+- [ ] Edit the draft and press ⌘⇧S again. There's no sign-in window this time, a second Doc appears in the same folder, and there's still only one Write or Explode folder.
+- [ ] **The folder check (please note the result in the PR).** In Drive, make a folder yourself, such as *WoE test*. Save, then hover the button and click **Change**: the Picker opens in My Drive and you can click into folders. Pick *WoE test*, then note which happened:
+  - **A:** the bar says "Moved to 📁 WoE test ✓ New saves go here too.", the Doc is now in *WoE test* (and no longer in Write or Explode), and the card's **Open** opens *WoE test*. Edit and press ⌘⇧S: "Saved to 📁 WoE test ✓", and the new file is there too.
+  - **B:** the bar says "Couldn't move it to WoE test, so it's still in 📁 Write or Explode." and new saves still go to Write or Explode.
+- [ ] Before saving, click **Change** and pick a folder: "New saves go to 📁 …", and the first save goes there.
+- [ ] Save, click **Change** and cancel the Picker: nothing moves, and the card still shows the same folder.
 - [ ] Choose a folder, delete it in Drive, then save. The bar says it couldn't save there and saved to Write or Explode instead, and the folder choice goes back to Write or Explode.
 - [ ] Put the Write or Explode folder in the trash, then save. A new Write or Explode folder is made.
 - [ ] Close Google's window without choosing: "Google sign-in was closed, so nothing was saved." Untick the Drive box: "Drive access wasn't allowed. Tick the Drive box…".

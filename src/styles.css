@@ -1160,24 +1160,6 @@ body.reviewing {
   margin-left: -0.7rem;
 }
 
-/* "to <folder>": long folder names are cut short; the full name is in the tooltip. */
-#drive-group {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.drive-folder {
-  gap: 0.3em;
-  min-width: 0;
-  max-width: min(14rem, 45vw);
-}
-
-.drive-folder #drive-folder-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .cmd.busy {
   cursor: progress;
   opacity: 0.6;
@@ -1208,7 +1190,8 @@ body.reviewing {
   display: inline-flex;
 }
 
-.fix-preview {
+.fix-preview,
+.bar-pop {
   position: absolute;
   left: -0.8rem;
   bottom: calc(100% + 0.4rem);
@@ -1229,7 +1212,8 @@ body.reviewing {
 }
 
 /* An invisible bridge, so moving the mouse up from the button doesn't close it. */
-.fix-preview::after {
+.fix-preview::after,
+.bar-pop::after {
   content: "";
   position: absolute;
   left: 0;
@@ -1297,8 +1281,52 @@ body.reviewing {
 }
 
 .fix-head,
-.fix-foot {
+.fix-foot,
+.pop-head,
+.pop-foot {
   color: var(--fg-faint);
+}
+
+/* ----- Save to Drive card ----- */
+
+.drive-wrap {
+  position: relative;
+}
+
+.drive-preview {
+  left: 0;
+}
+
+.drive-where {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8em;
+  font-size: 15px;
+  color: var(--fg);
+}
+
+.drive-folder {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: auto;
+}
+
+.pop-link {
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg-dim);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.pop-link:hover {
+  color: var(--fg);
 }
 
 .bar-msg {

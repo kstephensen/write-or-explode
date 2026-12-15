@@ -1,12 +1,26 @@
 import "./styles.css";
 import { CommandBar, isMod, keyLabel, type Command, type TypoCounts } from "./commandBar";
-import { APP_FOLDER_NAME, CLIENT_ID, describeError, DriveError, isDriveOrigin, loadChosenFolder, safeDriveLink, saveChosenFolder, saveToDrive } from "./drive";
+import {
+  APP_FOLDER_NAME,
+  CLIENT_ID,
+  describeError,
+  DriveError,
+  type DriveFolder,
+  folderLink,
+  GOOGLE_DOC_MIME,
+  isDriveOrigin,
+  loadAppFolderId,
+  loadChosenFolder,
+  moveFile,
+  saveChosenFolder,
+  saveToDrive,
+} from "./drive";
 import { describeGoogleError, DriveAuth, GoogleError, loadGis, pickerKey, pickFolder } from "./google";
 import { Editor } from "./editor";
 import { explode } from "./explosion";
 import { installIcons } from "./icons";
 import { caretOffset, caretRect, caretToEnd, initEditing, rangeFor, setCaret, plainTextBehaviour, readText, renderText, typewriter } from "./richtext";
-import { copyText, downloadText, draftFileContent, draftFilename, mimeFor, type DownloadFormat } from "./export";
+import { copyText, downloadText, draftDocName, draftFileContent, draftFilename, mimeFor, type DownloadFormat } from "./export";
 import { IdleTimer } from "./idleTimer";
 import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./fullscreen";
 import { ProgressView } from "./progress";
@@ -417,6 +431,8 @@ function showComplete(d: CompletedDraft, opts: { exported: boolean; focusEnd?: b
   bar.setAutoFixes([]);
   bar.setConfirming(false);
   setMessage("");
+  lastSaved = null;
+  renderDrive();
   show("complete");
   typos = { loading: !checker, total: 0, auto: 0 };
   refreshBar();
@@ -700,13 +716,19 @@ const driveAuth = isDriveOrigin(location) ? new DriveAuth(CLIENT_ID) : null;
 const canChooseFolder = pickerKey() !== "";
 const saveKeys = keyLabel("mod shift S");
 let driveBusy = false;
+/** The draft's last Drive save, so its card can say when, and Change can move it. */
+let lastSaved: { fileId: string; folder: DriveFolder; at: Date } | null = null;
 
 function renderDrive(): void {
+  // Where the next save goes. The app's own folder has no link until it's been made.
+  const folder = loadChosenFolder() ?? { id: loadAppFolderId(), name: APP_FOLDER_NAME };
   bar.setDrive({
     available: !!driveAuth,
-    canChooseFolder,
-    folderName: loadChosenFolder()?.name ?? APP_FOLDER_NAME,
     busy: driveBusy,
+    canChooseFolder,
+    folderName: folder.name,
+    folderHref: folder.id ? folderLink(folder.id) : null,
+    savedAt: lastSaved?.folder.id === folder.id ? lastSaved.at : null,
   });
 }
 
@@ -722,12 +744,6 @@ function driveFailure(e: unknown, outcome?: string): string {
   return "Saving to Drive didn’t work. Your draft is still here.";
 }
 
-function openInDrive(url: string | undefined): Node | string {
-  const href = safeDriveLink(url);
-  if (!href) return "";
-  return Object.assign(document.createElement("a"), { href, target: "_blank", rel: "noopener", textContent: "Open in Drive" });
-}
-
 /**
  * Upload the same file Download makes. The token is requested before any
  * await, so the sign-in popup opens inside the click or keypress.
@@ -740,10 +756,12 @@ function saveDrive(): Promise<boolean> {
   }
   const text = finalText();
   const title = draft.title;
+  // Always a Google Doc, made from the Markdown Download makes, so the title becomes its heading.
   const file = {
-    name: draftFilename(title, new Date(draft.completedAt), format),
-    content: draftFileContent(text, title, format),
-    mimeType: mimeFor(format),
+    name: draftDocName(title, new Date(draft.completedAt)),
+    content: draftFileContent(text, title, "md"),
+    mimeType: mimeFor("md"),
+    convertTo: GOOGLE_DOC_MIME,
   };
   driveBusy = true;
   renderDrive();
@@ -758,13 +776,13 @@ function saveDrive(): Promise<boolean> {
       (r) => {
         // Edits made while it was uploading aren't in Drive yet.
         if (draft && finalText() === text) markExported();
-        const inChosen = loadChosenFolder()?.id === r.folder.id;
-        const where = r.fellBackFrom
-          ? `Couldn’t save to ${r.fellBackFrom.name} (it may be gone, or not shared with Write or Explode), so it’s in ${APP_FOLDER_NAME} instead ✓ `
-          : inChosen
-            ? `Saved to ${r.folder.name} ✓ `
-            : `Saved to ${APP_FOLDER_NAME} in your Drive ✓ `;
-        setMessage(CommandBar.compose([where, openInDrive(r.file.webViewLink)]), "ok", { sticky: true });
+        lastSaved = { fileId: r.file.id, folder: r.folder, at: new Date() };
+        setMessage(
+          r.fellBackFrom
+            ? `Couldn’t save to ${r.fellBackFrom.name} (it may be gone, or not shared with Write or Explode), so it’s in 📁 ${APP_FOLDER_NAME} instead ✓`
+            : `Saved to 📁 ${r.folder.name} ✓`,
+          "ok",
+        );
         return true;
       },
       (e: unknown) => {
@@ -778,7 +796,10 @@ function saveDrive(): Promise<boolean> {
     });
 }
 
-/** Choose the Drive folder drafts save to, with the Google Picker. */
+/**
+ * Choose the Drive folder drafts save to, with the Google Picker. The file
+ * just saved moves there too, so you don't have to save it again.
+ */
 function chooseFolder(): void {
   if (!driveAuth || !canChooseFolder || driveBusy) return;
   if (navigator.onLine === false) {
@@ -790,16 +811,33 @@ function chooseFolder(): void {
   if (!driveAuth.hasToken) setMessage("Connecting to Google…");
   driveAuth
     .requestToken()
-    .then((token) => {
+    .then(async (token) => {
       setMessage("");
-      return pickFolder(token);
+      const folder = await pickFolder(token);
+      const saved = lastSaved;
+      if (!folder) return;
+      if (!saved) {
+        saveChosenFolder(folder);
+        setMessage(`New saves go to 📁 ${folder.name} ✓`, "ok");
+        return;
+      }
+      const moving = saved.folder.id !== folder.id;
+      if (moving) {
+        setMessage(`Moving it to ${folder.name}…`);
+        try {
+          await moveFile(token, saved.fileId, saved.folder.id, folder.id);
+        } catch (e) {
+          if (e instanceof DriveError && e.status === 401) driveAuth.invalidate();
+          setMessage(`Couldn’t move it to ${folder.name}, so it’s still in 📁 ${saved.folder.name}.`, "error");
+          return;
+        }
+        lastSaved = { ...saved, folder };
+      }
+      saveChosenFolder(folder);
+      setMessage(`${moving ? "Moved" : "Saved"} to 📁 ${folder.name} ✓ New saves go here too.`, "ok");
     })
     .then(
-      (folder) => {
-        if (!folder) return;
-        saveChosenFolder(folder);
-        setMessage(`Drafts will save to ${folder.name}.`, "ok");
-      },
+      () => {},
       (e: unknown) => {
         const msg =
           e instanceof GoogleError && e.kind === "load" && driveAuth.hasToken
@@ -821,6 +859,8 @@ renderDrive();
 
 function startNewDraft(): void {
   draft = null;
+  lastSaved = null;
+  renderDrive();
   bar.setConfirming(false);
   clearCompletedDraft();
   // A new piece starts from a blank prompt.

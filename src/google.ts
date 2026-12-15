@@ -34,6 +34,8 @@ interface PickerView {
   setSelectFolderEnabled(on: boolean): PickerView;
   setIncludeFolders(on: boolean): PickerView;
   setMimeTypes(types: string): PickerView;
+  setParent(id: string): PickerView;
+  setMode(mode: string): PickerView;
 }
 
 interface PickerBuilder {
@@ -59,7 +61,8 @@ interface GoogleOAuth2 {
 interface GooglePicker {
   DocsView: new (viewId: string) => PickerView;
   PickerBuilder: new () => PickerBuilder;
-  ViewId: { FOLDERS: string };
+  ViewId: { DOCS: string };
+  DocsViewMode: { LIST: string };
   Action: { PICKED: string; CANCEL: string };
 }
 
@@ -236,7 +239,14 @@ async function loadPicker(): Promise<GooglePicker> {
 /** Show the Google Picker, limited to folders. Resolves with the folder, or null if cancelled. */
 export async function pickFolder(token: string): Promise<DriveFolder | null> {
   const p = await loadPicker();
-  const view = new p.DocsView(p.ViewId.FOLDERS).setSelectFolderEnabled(true).setIncludeFolders(true).setMimeTypes(FOLDER_MIME);
+  // Starts in My Drive and opens folders like Drive does, instead of one flat list of every folder.
+  // A list, not thumbnails: drive.file doesn't allow thumbnails.
+  const view = new p.DocsView(p.ViewId.DOCS)
+    .setParent("root")
+    .setIncludeFolders(true)
+    .setSelectFolderEnabled(true)
+    .setMimeTypes(FOLDER_MIME)
+    .setMode(p.DocsViewMode.LIST);
   return new Promise((resolve) => {
     const picker = new p.PickerBuilder()
       .addView(view)

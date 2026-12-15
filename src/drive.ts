@@ -15,6 +15,7 @@ export const APP_ID = "82995712065";
 export const APP_FOLDER_NAME = "Write or Explode";
 
 const FOLDER_MIME = "application/vnd.google-apps.folder";
+export const GOOGLE_DOC_MIME = "application/vnd.google-apps.document";
 const API = "https://www.googleapis.com/drive/v3";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 const CHOSEN_KEY = "woe.driveFolder";
@@ -35,7 +36,6 @@ export interface DriveFolder {
 export interface DriveFile {
   id: string;
   name: string;
-  webViewLink?: string;
 }
 
 export class DriveError extends Error {
@@ -133,18 +133,28 @@ export function multipartBody(metadata: object, content: string, mimeType: strin
 export interface DraftUpload {
   name: string;
   content: string;
+  /** The content's type, such as text/markdown. */
   mimeType: string;
+  /** A Google type to turn it into as it's saved, such as GOOGLE_DOC_MIME. */
+  convertTo?: string;
 }
 
 /** Create the file in one folder (multipart upload). */
 export function uploadFile(token: string, file: DraftUpload, parentId: string, fetchFn: FetchFn = fetch): Promise<DriveFile> {
   const boundary = `woe-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-  const metadata = { name: file.name, mimeType: file.mimeType, parents: [parentId] };
-  return api<DriveFile>(fetchFn, token, `${UPLOAD}?uploadType=multipart&fields=id,name,webViewLink`, {
+  // Drive converts the content when the metadata names a Google type (Markdown → Docs).
+  const metadata = { name: file.name, mimeType: file.convertTo ?? file.mimeType, parents: [parentId] };
+  return api<DriveFile>(fetchFn, token, `${UPLOAD}?uploadType=multipart&fields=id,name`, {
     method: "POST",
     headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
     body: multipartBody(metadata, file.content, file.mimeType, boundary), // fetch sends strings as UTF-8
   });
+}
+
+/** The app's own folder, if it's been made: for linking to it before a save. */
+export function loadAppFolderId(storage?: Storage): string | null {
+  const cached = readJSON<{ id?: unknown } | null>(APP_FOLDER_KEY, null, storage);
+  return cached && typeof cached.id === "string" && cached.id ? cached.id : null;
 }
 
 /** Find or create the app's own "Write or Explode" folder, and remember its ID. */
@@ -218,7 +228,21 @@ export async function saveToDrive(token: string, file: DraftUpload, fetchFn: Fet
   return { file: saved, folder: { id, name: APP_FOLDER_NAME }, fellBackFrom };
 }
 
-/** A link to the saved file, or null if Drive sent something unexpected. */
-export function safeDriveLink(url: string | undefined): string | null {
-  return url && /^https:\/\/(drive|docs)\.google\.com\//.test(url) ? url : null;
+/**
+ * Move a file the app made into another folder: used to move a just-saved
+ * draft into the folder you pick. A picked folder is open to the app, so
+ * drive.file is enough.
+ */
+export function moveFile(token: string, fileId: string, fromId: string, toId: string, fetchFn: FetchFn = fetch): Promise<DriveFile> {
+  const qs = new URLSearchParams({ addParents: toId, removeParents: fromId, fields: "id,name" });
+  return api<DriveFile>(fetchFn, token, `${API}/files/${encodeURIComponent(fileId)}?${qs}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json; charset=UTF-8" },
+    body: "{}",
+  });
+}
+
+/** The folder's page in Drive, or null if the ID isn't a plain Drive ID. */
+export function folderLink(id: string): string | null {
+  return /^[\w-]+$/.test(id) ? `https://drive.google.com/drive/folders/${id}` : null;
 }
