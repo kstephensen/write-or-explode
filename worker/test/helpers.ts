@@ -5,6 +5,7 @@
 import { env } from "cloudflare:test";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload, type JWTVerifyGetKey } from "jose";
 import { GOOGLE_CLIENT_ID } from "../../shared/google";
+import type { Deps } from "../context";
 import { handle } from "../index";
 
 export const KID = "test-key-1";
@@ -59,9 +60,9 @@ export const fakeGoogle: typeof fetch = async (_input, init) => {
   return reply(200, { access_token: "ignored", id_token: code, token_type: "Bearer", expires_in: 3599 });
 };
 
-/** Call the Worker with test keys, a fake Google and a fixed clock. */
-export function call(request: Request, now = T0, e: Env = env, googleFetch: typeof fetch = fakeGoogle): Promise<Response> {
-  return handle(request, e, { getKey: testKeys, googleFetch, now: () => now });
+/** Call the Worker with test keys, a fake Google and a fixed clock. `extra` overrides any of them. */
+export function call(request: Request, now = T0, e: Env = env, extra: Partial<Deps> = {}): Promise<Response> {
+  return handle(request, e, { getKey: testKeys, googleFetch: fakeGoogle, now: () => now, ...extra });
 }
 
 interface Opts {

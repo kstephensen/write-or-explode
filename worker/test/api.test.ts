@@ -6,8 +6,15 @@ import { call, claims, cookiePair, count, DAY, PROD, req, signIn, signToken, T0,
 
 beforeEach(async () => {
   tokenRequests.length = 0;
-  await env.DB.batch([env.DB.prepare("DELETE FROM auth_sessions"), env.DB.prepare("DELETE FROM users")]);
+  await env.DB.batch([env.DB.prepare("DELETE FROM runs"), env.DB.prepare("DELETE FROM auth_sessions"), env.DB.prepare("DELETE FROM users")]);
 });
+
+/** The account tag the API should send: SHA-256 of a fixed prefix plus the Google sub, first 16 hex. */
+async function tagFor(sub: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`woe-account-tag:${sub}`));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+}
+const ADA_TAG = await tagFor("1234567890");
 
 const LOCAL = "http://localhost:8787";
 
@@ -90,7 +97,7 @@ describe("POST /api/session (sign in)", () => {
     const res = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken() } }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      user: { name: "Ada Lovelace", email: "ada@example.com", picture: "https://lh3.googleusercontent.com/a/ada" },
+      user: { name: "Ada Lovelace", email: "ada@example.com", picture: "https://lh3.googleusercontent.com/a/ada", tag: ADA_TAG },
     });
     const cookie = res.headers.get("Set-Cookie")!;
     expect(cookie).toMatch(/^__Host-woe_session=[A-Za-z0-9_-]{43}; /);
@@ -197,7 +204,7 @@ describe("POST /api/session: the code exchange", () => {
       if (form.get("redirect_uri") !== "postmessage") return Response.json({ error: "redirect_uri_mismatch" }, { status: 400 });
       return Response.json({ id_token: form.get("code") });
     };
-    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken() } }), T0, env, google);
+    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken() } }), T0, env, { googleFetch: google });
     expect(res.status).toBe(200);
     expect(tokenRequests.map((f) => f.get("redirect_uri"))).toEqual([PROD, "postmessage"]);
   });
@@ -213,8 +220,10 @@ describe("POST /api/session: the code exchange", () => {
     const down = await call(req("POST", `${PROD}/api/session`, { body: { code: "down" } }));
     expect(down.status).toBe(502);
     expect(await down.json()).toEqual({ error: "google_unavailable" });
-    const unreachable = await call(req("POST", `${PROD}/api/session`, { body: { code: "x" } }), T0, env, async () => {
-      throw new TypeError("network");
+    const unreachable = await call(req("POST", `${PROD}/api/session`, { body: { code: "x" } }), T0, env, {
+      googleFetch: async () => {
+        throw new TypeError("network");
+      },
     });
     expect(unreachable.status).toBe(502);
   });
@@ -238,8 +247,20 @@ describe("GET /api/me", () => {
     const cookie = await signIn();
     const res = await call(req("GET", `${PROD}/api/me`, { cookie }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ user: { name: "Ada Lovelace", email: "ada@example.com", picture: "https://lh3.googleusercontent.com/a/ada" } });
+    expect(await res.json()).toEqual({ user: { name: "Ada Lovelace", email: "ada@example.com", picture: "https://lh3.googleusercontent.com/a/ada", tag: ADA_TAG } });
     expect(res.headers.get("Set-Cookie")).toBeNull(); // not renewed within a day
+  });
+
+  it("sends a stable, opaque account tag, never the Google sub", async () => {
+    expect(ADA_TAG).toMatch(/^[0-9a-f]{16}$/);
+    const ada = await (await call(req("GET", `${PROD}/api/me`, { cookie: await signIn() }))).json<{ user: Record<string, unknown> }>();
+    // The same account keeps its tag when its email changes.
+    const renamed = await signIn(PROD, claims({ email: "ada@new.example" }));
+    const again = await (await call(req("GET", `${PROD}/api/me`, { cookie: renamed }))).json<{ user: Record<string, unknown> }>();
+    expect(again.user.tag).toBe(ada.user.tag);
+    const bob = await (await call(req("GET", `${PROD}/api/me`, { cookie: await signIn(PROD, claims({ sub: "999", email: "bob@example.com" })) }))).json<{ user: Record<string, unknown> }>();
+    expect(bob.user.tag).not.toBe(ada.user.tag);
+    expect(JSON.stringify([ada, again, bob])).not.toMatch(/1234567890|"999"/);
   });
 
   it("answers 401 with no cookie or an unknown one", async () => {
@@ -342,6 +363,10 @@ describe("DELETE /api/me (delete account)", () => {
     expect([...USER_DATA_TABLES].sort()).toEqual(withUserId);
 
     const cookie = await signIn();
+    await env.DB.prepare(
+      "INSERT INTO runs (user_id, id, ended_at, local_date, goal_type, goal_amount, words, won, created_at) VALUES ('1234567890', 'r1', 0, '2026-12-14', 'words', 100, 120, 1, 0)",
+    ).run();
+    for (const t of withUserId) expect(await count(`SELECT count(*) AS n FROM ${t} WHERE user_id = ?`, "1234567890"), t).toBeGreaterThan(0);
     await call(req("DELETE", `${PROD}/api/me`, { cookie }));
     for (const t of withUserId) expect(await count(`SELECT count(*) AS n FROM ${t} WHERE user_id = ?`, "1234567890"), t).toBe(0);
   });
@@ -359,7 +384,28 @@ describe("schema", () => {
       env.DB.prepare("INSERT INTO auth_sessions (id, user_id, created_at, expires_at, renewed_at) VALUES ('x', 'nobody', 0, 0, 0)").run(),
     ).rejects.toThrow(/FOREIGN KEY/);
     await signIn();
+    await env.DB.prepare(
+      "INSERT INTO runs (user_id, id, ended_at, local_date, goal_type, goal_amount, words, won, created_at) VALUES ('1234567890', 'r1', 0, '2026-12-14', 'words', 100, 120, 1, 0)",
+    ).run();
     await env.DB.prepare("DELETE FROM users").run();
     expect(await count("SELECT count(*) AS n FROM auth_sessions")).toBe(0);
+    expect(await count("SELECT count(*) AS n FROM runs")).toBe(0);
+  });
+
+  it("keeps runs tied to a real user and refuses impossible values", async () => {
+    const insert = (values: string) =>
+      env.DB.prepare(`INSERT INTO runs (user_id, id, ended_at, local_date, goal_type, goal_amount, words, won, created_at) VALUES (${values})`).run();
+    await expect(insert("'nobody', 'r1', 0, '2026-12-14', 'words', 100, 1, 1, 0")).rejects.toThrow(/FOREIGN KEY/);
+    await signIn();
+    for (const bad of [
+      "'1234567890', 'r1', 0, '2026-12-14', 'pages', 100, 1, 1, 0",
+      "'1234567890', 'r1', 0, '2026-12-14', 'words', 0, 1, 1, 0",
+      "'1234567890', 'r1', 0, '2026-12-14', 'words', 100, -1, 1, 0",
+      "'1234567890', 'r1', 0, '2026-12-14', 'words', 100, 1, 2, 0",
+      "'1234567890', 'r1', 'soon', '2026-12-14', 'words', 100, 1, 1, 0",
+    ])
+      await expect(insert(bad), bad).rejects.toThrow(/CHECK|datatype/i);
+    await insert("'1234567890', 'r1', 0, '2026-12-14', 'words', 100, 1, 1, 0");
+    await expect(insert("'1234567890', 'r1', 0, '2026-12-14', 'words', 100, 1, 1, 0")).rejects.toThrow(/UNIQUE|PRIMARY/);
   });
 });
