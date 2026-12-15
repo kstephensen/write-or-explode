@@ -10,15 +10,16 @@
  * next sync: sign-in, page load, a finished run, or coming back online. Nothing here ever blocks
  * or delays writing.
  */
+import { API_PATHS, type RunsPage } from "../../shared/api";
 import { RUN_LIMITS, validateRun, type RunWire } from "../../shared/runs";
 import { currentUser, onAccountChange, recheckAccount, refreshAccountMenuNote, setAccountMenuNote, type AccountUser } from "./account";
 import { loadHistory, mergeRuns, recordSession, saveHistory, type NewSessionRecord, type SessionRecord } from "../stats/stats";
 import { readJSON, writeJSON } from "../lib/storage";
 import { KEYS } from "../lib/keys";
+import { createApi, errorCode, isSignedOut, type ApiResult } from "../lib/api";
 
 /** Pull again from a little before the last pull, in case the server's clocks differ or a write landed late. */
 export const PULL_OVERLAP_MS = 10 * 60 * 1000;
-const TIMEOUT_MS = 10_000;
 /** Don't ask /api/me again more often than this after a 401 (avoids a loop if the two ever disagree). */
 const RECHECK_EVERY_MS = 60_000;
 
@@ -59,7 +60,7 @@ class Stop extends Error {
 }
 
 export function createSync(deps: SyncDeps = {}) {
-  const fetchImpl = deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+  const client = createApi(deps.fetch);
   const storage = deps.storage;
   const getUser = deps.user ?? currentUser;
   const recheck = deps.recheck ?? recheckAccount;
@@ -86,30 +87,17 @@ export function createSync(deps: SyncDeps = {}) {
     return s && s.v === 1 && s.accounts && typeof s.accounts === "object" ? (s as SyncState) : { v: 1, accounts: {} };
   }
 
-  async function api(method: "GET" | "POST", path: string, body?: unknown): Promise<{ status: number; body: unknown }> {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  async function api(method: "GET" | "POST", path: string, body?: unknown): Promise<ApiResult> {
     try {
-      const res = await fetchImpl(path, {
-        method,
-        credentials: "same-origin",
-        headers: body === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: ctrl.signal,
-      });
-      let parsed: unknown;
-      if ((res.headers.get("Content-Type") ?? "").includes("application/json")) parsed = await res.json().catch(() => undefined);
-      return { status: res.status, body: parsed };
+      return await client.request(method, path, { body });
     } catch {
       throw new Stop("failed");
-    } finally {
-      clearTimeout(timer);
     }
   }
 
-  function check(status: number, body: unknown): void {
-    if (status === 401 && (body as { error?: unknown } | undefined)?.error === "signed_out") throw new Stop("signedOut");
-    if (status !== 200 || typeof body !== "object" || body === null) throw new Stop("failed");
+  function check(res: ApiResult): void {
+    if (isSignedOut(res)) throw new Stop("signedOut");
+    if (res.status !== 200 || typeof res.body !== "object" || res.body === null) throw new Stop("failed");
   }
 
   async function pass(tag: string, gen: number): Promise<void> {
@@ -127,10 +115,11 @@ export function createSync(deps: SyncDeps = {}) {
     for (;;) {
       const q = new URLSearchParams({ since: String(since) });
       if (cursor) q.set("cursor", cursor);
-      const res = await api("GET", `/api/runs?${q}`);
+      const res = await api("GET", `${API_PATHS.runs}?${q}`);
       live();
-      check(res.status, res.body);
-      const page = res.body as { runs?: unknown; next?: unknown; serverTime?: unknown; epoch?: unknown };
+      check(res);
+      // Shaped like RunsPage, but checked: it came over the network.
+      const page = res.body as { [K in keyof RunsPage]?: unknown };
       if (!Array.isArray(page.runs) || typeof page.serverTime !== "number" || typeof page.epoch !== "number") throw new Stop("failed");
       if (!first) {
         first = { serverTime: page.serverTime, epoch: page.epoch };
@@ -174,13 +163,13 @@ export function createSync(deps: SyncDeps = {}) {
     const pending = pendingRuns(loadHistory(storage), tag);
     for (let i = 0; i < pending.length; i += RUN_LIMITS.batch) {
       const chunk = pending.slice(i, i + RUN_LIMITS.batch);
-      const res = await api("POST", "/api/runs", { runs: chunk.map(toWire) });
+      const res = await api("POST", API_PATHS.runs, { runs: chunk.map(toWire) });
       live();
-      if (res.status === 403 && (res.body as { error?: unknown } | undefined)?.error === "quota_exceeded") {
+      if (res.status === 403 && errorCode(res) === "quota_exceeded") {
         quotaHit = true;
         throw new Stop("failed");
       }
-      check(res.status, res.body);
+      check(res);
       const rejected = new Set(Array.isArray((res.body as { rejected?: unknown }).rejected) ? ((res.body as { rejected: unknown[] }).rejected as unknown[]) : []);
       const sent = new Set(chunk.map((r) => r.id));
       const h = loadHistory(storage);
