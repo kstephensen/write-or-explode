@@ -30,6 +30,13 @@ jobs:
     runs-on: ubuntu-latest
     # A normal shard takes about 2 minutes. Without this, a hung step runs for GitHub's default of 6 hours.
     timeout-minutes: 15
+    # Playwright's image comes with the browsers and their system packages, so the job
+    # doesn't install them with apt. Ubuntu's mirror sometimes slows to ~100 KB/s, and the
+    # install then ran for many minutes. The tag must match @playwright/test in
+    # package-lock.json, or Playwright can't find its browsers: update both together.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-resolute
+      options: --user 1001
     strategy:
       # Let every shard finish, so one failure shows all the failing tests.
       fail-fast: false
@@ -42,9 +49,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
-        # Usually under a minute. It has hung on a download before: fail fast, then re-run.
-        timeout-minutes: 5
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v4
         if: failure()
