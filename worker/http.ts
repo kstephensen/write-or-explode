@@ -1,4 +1,5 @@
 /** Small HTTP helpers for the API: JSON responses, errors, the CSRF guard and body reading. */
+import type { ApiErrorCode } from "../shared/api";
 import { PRODUCTION_ORIGINS } from "../shared/google";
 
 /** Every /api response: never cached, never sniffed, varies by the session cookie. */
@@ -21,7 +22,7 @@ export function json(body: unknown, status = 200, extra?: HeadersInit): Response
 }
 
 /** An error response: `{ "error": "<code>" }`. */
-export function error(status: number, code: string, extra?: HeadersInit): Response {
+export function error(status: number, code: ApiErrorCode, extra?: HeadersInit): Response {
   return json({ error: code }, status, extra);
 }
 

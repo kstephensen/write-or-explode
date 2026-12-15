@@ -1,5 +1,6 @@
 /** The users table: upsert on sign-in, delete everything on account deletion. */
 import type { GoogleProfile } from "./google";
+import type { PublicUser } from "../shared/api";
 
 export interface User {
   id: string;
@@ -12,14 +13,6 @@ export interface User {
 }
 
 /** What the browser gets: no internal id, no Google sub. */
-export interface PublicUser {
-  name: string | null;
-  email: string;
-  picture: string | null;
-  /** Stable, opaque account tag (see accountTag). The browser keys its synced stats by it. */
-  tag: string;
-}
-
 /**
  * A stable, opaque tag for the account: the first 16 hex characters of SHA-256 of a fixed
  * prefix plus the user's id. It never changes for an account (unlike the email), and it
