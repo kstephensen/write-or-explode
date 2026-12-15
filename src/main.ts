@@ -69,8 +69,54 @@ function renderSetup(): void {
   hardcoreInput.checked = settings.hardcore;
   hideTextInput.checked = settings.hideText;
   titleInput.value = settings.title;
+  renderSetupSummary();
   renderStats();
 }
+
+/** The settings in one line, e.g. "15 minutes · 5s grace · hardcore". */
+function renderSetupSummary(): void {
+  const s = settings;
+  const amount = goalAmount(s).toLocaleString();
+  const unit = s.goalType === "minutes" ? (s.minutes === 1 ? "minute" : "minutes") : "words";
+  const parts = [`${amount} ${unit}`, `${s.graceSeconds}s grace`];
+  if (s.hardcore) parts.push("hardcore");
+  if (s.hideText) parts.push("hidden text");
+  $("#setup-summary").textContent = parts.join(" · ");
+}
+
+const adjustBtn = $<HTMLButtonElement>("#btn-adjust");
+const settingsPanel = $("#settings");
+
+function setSettingsOpen(open: boolean): void {
+  settingsPanel.hidden = !open;
+  adjustBtn.setAttribute("aria-expanded", String(open));
+  adjustBtn.querySelector(".summary-edit")!.textContent = open ? "Done" : "Change";
+}
+
+adjustBtn.addEventListener("click", () => {
+  const open = settingsPanel.hidden === true;
+  setSettingsOpen(open);
+  if (open) amountInput.focus();
+});
+
+settingsPanel.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  e.preventDefault();
+  setSettingsOpen(false);
+  adjustBtn.focus();
+});
+
+// Enter starts writing from anywhere on the setup screen that doesn't use Enter itself.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing || $("#screen-setup").hidden) return;
+  const t = e.target as HTMLElement;
+  if (t.closest("button, a, textarea, [contenteditable]") || e.defaultPrevented) return;
+  if (t.closest("input")) {
+    if ((t as HTMLInputElement).type === "text" || (t as HTMLInputElement).type === "number") return; // the form submits itself
+  }
+  e.preventDefault();
+  form.requestSubmit();
+});
 
 function renderStats(): void {
   const el = $("#stats");
@@ -124,6 +170,7 @@ form.addEventListener("change", (e) => {
   }
   readSetup();
   syncGoalField(settings.goalType); // reflect clamping
+  renderSetupSummary();
 });
 
 graceInput.addEventListener("input", () => {
@@ -132,6 +179,7 @@ graceInput.addEventListener("input", () => {
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
+  setSettingsOpen(false); // the next visit starts tidy
   startSession(readSetup());
 });
 
@@ -251,6 +299,7 @@ $("#btn-restart").addEventListener("click", () => startSession(settings));
 $("#btn-lost-settings").addEventListener("click", () => {
   renderSetup();
   show("setup");
+  setSettingsOpen(true);
 });
 
 // ---------- Complete ----------

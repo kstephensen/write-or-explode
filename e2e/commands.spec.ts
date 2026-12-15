@@ -78,7 +78,7 @@ test("Cmd/Ctrl+Enter asks first when unexported: Esc keeps editing, Enter discar
 
   await page.keyboard.press("ControlOrMeta+Enter");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
 });
 
 test("from the confirm row, Cmd/Ctrl+S downloads then starts a new draft", async ({ page }) => {
@@ -87,7 +87,7 @@ test("from the confirm row, Cmd/Ctrl+S downloads then starts a new draft", async
   const dl = page.waitForEvent("download");
   await page.keyboard.press("ControlOrMeta+s");
   await dl;
-  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
 });
 
 test("typing while it asks just keeps editing", async ({ page }) => {
@@ -105,7 +105,7 @@ test("Cmd/Ctrl+Enter after exporting goes straight to a new draft", async ({ pag
   await page.keyboard.press("ControlOrMeta+s");
   await dl;
   await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
 });
 
 test("auto-fix changes only clear typos, and Cmd/Ctrl+Z undoes it", async ({ page }) => {
