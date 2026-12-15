@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { validateRun, type RunWire } from "../shared/runs";
-import type { AccountUser } from "../src/account";
-import { loadHistory, mergeRuns, MAX_RECORDS, type SessionRecord } from "../src/stats";
-import { createSync, pendingRuns, PULL_OVERLAP_MS } from "../src/sync";
+import type { AccountUser } from "../src/account/account";
+import { loadHistory, mergeRuns, MAX_RECORDS, type SessionRecord } from "../src/stats/stats";
+import { createSync, pendingRuns, PULL_OVERLAP_MS } from "../src/account/sync";
 
 const ADA: AccountUser = { name: "Ada", email: "ada@example.com", picture: null, tag: "aaaaaaaaaaaaaaaa", drive: false };
 const BOB: AccountUser = { name: "Bob", email: "bob@example.com", picture: null, tag: "bbbbbbbbbbbbbbbb", drive: false };

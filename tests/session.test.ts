@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Session } from "../src/session";
-import { DEFAULT_SETTINGS } from "../src/settings";
+import { Session } from "../src/writing/session";
+import { DEFAULT_SETTINGS } from "../src/setup/settings";
 
 function clock(start = 1_000_000) {
   let t = start;

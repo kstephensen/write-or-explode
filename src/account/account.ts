@@ -5,7 +5,7 @@
  * Google and the API answers. So file://, offline, `vite dev` without the Worker, the Pi and
  * branch previews all look exactly as before.
  */
-import { AUTH_RESULTS, AUTH_START_PATH, DRIVE_RESULTS, SIGN_IN_ORIGINS, type AuthResult, type DriveResult } from "../shared/google";
+import { AUTH_RESULTS, AUTH_START_PATH, DRIVE_RESULTS, SIGN_IN_ORIGINS, type AuthResult, type DriveResult } from "../../shared/google";
 
 export interface AccountUser {
   name: string | null;

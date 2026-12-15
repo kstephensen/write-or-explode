@@ -10,10 +10,10 @@
  * next sync: sign-in, page load, a finished run, or coming back online. Nothing here ever blocks
  * or delays writing.
  */
-import { RUN_LIMITS, validateRun, type RunWire } from "../shared/runs";
+import { RUN_LIMITS, validateRun, type RunWire } from "../../shared/runs";
 import { currentUser, onAccountChange, recheckAccount, refreshAccountMenuNote, setAccountMenuNote, type AccountUser } from "./account";
-import { loadHistory, mergeRuns, recordSession, saveHistory, type NewSessionRecord, type SessionRecord } from "./stats";
-import { readJSON, writeJSON } from "./storage";
+import { loadHistory, mergeRuns, recordSession, saveHistory, type NewSessionRecord, type SessionRecord } from "../stats/stats";
+import { readJSON, writeJSON } from "../lib/storage";
 
 const STATE_KEY = "woe.sync";
 /** Pull again from a little before the last pull, in case the server's clocks differ or a write landed late. */

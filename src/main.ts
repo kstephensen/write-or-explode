@@ -1,6 +1,6 @@
 import "./styles.css";
-import { authReturned, currentUser, initAccount, onAccountChange, recheckAccount, setDriveConnected, signInUrl } from "./account";
-import { CommandBar, isMod, keyLabel, type Command, type TypoCounts } from "./commandBar";
+import { authReturned, currentUser, initAccount, onAccountChange, recheckAccount, setDriveConnected, signInUrl } from "./account/account";
+import { CommandBar, isMod, keyLabel, type Command, type TypoCounts } from "./done/commandBar";
 import {
   APP_FOLDER_NAME,
   CLIENT_ID,
@@ -15,27 +15,27 @@ import {
   moveFile,
   saveChosenFolder,
   saveToDrive,
-} from "./drive";
-import { describeGoogleError, DriveAuth, GoogleError, loadGis, pickerKey, pickFolder } from "./google";
-import { Editor } from "./editor";
-import { explode } from "./explosion";
-import { installIcons } from "./icons";
-import { caretOffset, caretRect, caretToEnd, initEditing, rangeFor, setCaret, plainTextBehaviour, readText, renderText, typewriter } from "./richtext";
-import { copyText, downloadText, draftDocName, draftFileContent, draftFilename, mimeFor, type DownloadFormat } from "./export";
-import { IdleTimer } from "./idleTimer";
-import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./fullscreen";
-import { ProgressView } from "./progress";
-import prompts from "./prompts.json";
+} from "./drive/api";
+import { describeGoogleError, DriveAuth, GoogleError, loadGis, pickerKey, pickFolder } from "./drive/auth";
+import { Editor } from "./writing/editor";
+import { explode } from "./writing/explosion";
+import { installIcons } from "./lib/icons";
+import { caretOffset, caretRect, caretToEnd, initEditing, rangeFor, setCaret, plainTextBehaviour, readText, renderText, typewriter } from "./lib/richtext";
+import { copyText, downloadText, draftDocName, draftFileContent, draftFilename, mimeFor, type DownloadFormat } from "./done/export";
+import { IdleTimer } from "./writing/idleTimer";
+import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./lib/fullscreen";
+import { ProgressView } from "./writing/progress";
+import prompts from "./setup/prompts.json";
 import { applyWithMarks, decide, describeTally, startReview } from "./review/model";
 import { ReviewView } from "./review/view";
-import { Session } from "./session";
+import { Session } from "./writing/session";
 import type { Checker, Typo } from "./spell/checker";
 import { matchCase } from "./spell/rank";
-import { currentStreak, wordsThisWeek } from "./stats";
-import { initSync, recordRun, visibleHistory } from "./sync";
-import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, readJSON, saveCompletedDraft, writeJSON, type CompletedDraft } from "./storage";
-import { formatDuration } from "./text";
-import { goalAmount, LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
+import { currentStreak, wordsThisWeek } from "./stats/stats";
+import { initSync, recordRun, visibleHistory } from "./account/sync";
+import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, readJSON, saveCompletedDraft, writeJSON, type CompletedDraft } from "./lib/storage";
+import { formatDuration } from "./lib/text";
+import { goalAmount, LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./setup/settings";
 
 export type ScreenName = "setup" | "writing" | "lost" | "complete";
 

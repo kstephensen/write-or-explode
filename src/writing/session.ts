@@ -1,5 +1,5 @@
-import type { Settings } from "./settings";
-import { wordCount } from "./text";
+import type { Settings } from "../setup/settings";
+import { wordCount } from "../lib/text";
 
 export type Phase = "ready" | "writing" | "lost" | "won";
 

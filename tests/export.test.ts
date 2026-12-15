@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { draftDocName, draftFileContent, draftFilename, mimeFor } from "../src/export";
-import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, saveCompletedDraft } from "../src/storage";
+import { draftDocName, draftFileContent, draftFilename, mimeFor } from "../src/done/export";
+import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, saveCompletedDraft } from "../src/lib/storage";
 
 const date = new Date(2026, 11, 14, 9, 30);
 

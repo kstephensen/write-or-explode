@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { newId, stableId } from "../src/ids";
-import { currentStreak, loadHistory, MAX_RECORDS, recordSession, saveHistory, startOfWeek, wordsThisWeek, type SessionRecord } from "../src/stats";
-import { isoDate } from "../src/text";
+import { newId, stableId } from "../src/stats/ids";
+import { currentStreak, loadHistory, MAX_RECORDS, recordSession, saveHistory, startOfWeek, wordsThisWeek, type SessionRecord } from "../src/stats/stats";
+import { isoDate } from "../src/lib/text";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

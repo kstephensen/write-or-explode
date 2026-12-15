@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DRIVE_SCOPE } from "../src/drive";
-import { describeGoogleError, DriveAuth, GAPI_SRC, GIS_SRC, GoogleError, loadScript, pickerKey, pickFolder } from "../src/google";
+import { DRIVE_SCOPE } from "../src/drive/api";
+import { describeGoogleError, DriveAuth, GAPI_SRC, GIS_SRC, GoogleError, loadScript, pickerKey, pickFolder } from "../src/drive/auth";
 
 type Mode = "grant" | "deny" | "closed" | "blocked" | "noscope";
 

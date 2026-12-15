@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { statusText } from "../src/progress";
-import { Session } from "../src/session";
-import { DEFAULT_SETTINGS } from "../src/settings";
+import { statusText } from "../src/writing/progress";
+import { Session } from "../src/writing/session";
+import { DEFAULT_SETTINGS } from "../src/setup/settings";
 
 describe("statusText", () => {
   it("shows words and elapsed for a minutes goal", () => {

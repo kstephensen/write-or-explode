@@ -1,5 +1,5 @@
 import type { Session } from "./session";
-import { formatDuration } from "./text";
+import { formatDuration } from "../lib/text";
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 

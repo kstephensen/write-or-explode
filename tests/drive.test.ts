@@ -14,7 +14,7 @@ import {
   saveChosenFolder,
   saveToDrive,
   uploadFile,
-} from "../src/drive";
+} from "../src/drive/api";
 
 type Call = { url: string; init: RequestInit };
 type Reply = { status?: number; body?: unknown } | "network";
