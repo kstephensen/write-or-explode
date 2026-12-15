@@ -14,8 +14,8 @@ import { RUN_LIMITS, validateRun, type RunWire } from "../../shared/runs";
 import { currentUser, onAccountChange, recheckAccount, refreshAccountMenuNote, setAccountMenuNote, type AccountUser } from "./account";
 import { loadHistory, mergeRuns, recordSession, saveHistory, type NewSessionRecord, type SessionRecord } from "../stats/stats";
 import { readJSON, writeJSON } from "../lib/storage";
+import { KEYS } from "../lib/keys";
 
-const STATE_KEY = "woe.sync";
 /** Pull again from a little before the last pull, in case the server's clocks differ or a write landed late. */
 export const PULL_OVERLAP_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 10_000;
@@ -82,7 +82,7 @@ export function createSync(deps: SyncDeps = {}) {
   const changed = () => changeListeners.forEach((cb) => cb());
 
   function loadState(): SyncState {
-    const s = readJSON<Partial<SyncState> | null>(STATE_KEY, null, storage);
+    const s = readJSON<Partial<SyncState> | null>(KEYS.sync, null, storage);
     return s && s.v === 1 && s.accounts && typeof s.accounts === "object" ? (s as SyncState) : { v: 1, accounts: {} };
   }
 
@@ -166,7 +166,7 @@ export function createSync(deps: SyncDeps = {}) {
     const merged = mergeRuns(history, pulled, tag);
     if (dirty || merged.changed) saveHistory(merged.list, storage);
     state.accounts[tag] = { epoch: first!.epoch, since: Math.max(0, first!.serverTime - PULL_OVERLAP_MS) };
-    writeJSON(STATE_KEY, state, storage);
+    writeJSON(KEYS.sync, state, storage);
     if (merged.added > 0) changed();
 
     // 2. Push this device's runs that the account doesn't have yet.

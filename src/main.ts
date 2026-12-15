@@ -16,7 +16,8 @@ import { createDoneScreen } from "./done/screen";
 import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./lib/fullscreen";
 import { installIcons } from "./lib/icons";
 import { initEditing } from "./lib/richtext";
-import { loadCompletedDraft, migrateLegacyKeys } from "./lib/storage";
+import { loadCompletedDraft } from "./done/draft";
+import { migrateLegacyKeys } from "./lib/keys";
 import { createSetupScreen } from "./setup/screen";
 import { createWritingScreen } from "./writing/screen";
 

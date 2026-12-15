@@ -2,6 +2,7 @@ import { newId, stableId } from "./ids";
 import type { GoalType } from "../setup/settings";
 import { readJSON, writeJSON } from "../lib/storage";
 import { isoDate } from "../lib/text";
+import { KEYS } from "../lib/keys";
 
 export interface SessionRecord {
   /** UUID. Records saved before ids existed get a stable one the first time they're loaded. */
@@ -23,7 +24,6 @@ export interface SessionRecord {
 /** What a finished run hands to recordSession: the id and local date are filled in. */
 export type NewSessionRecord = Omit<SessionRecord, "id" | "localDate" | "synced">;
 
-const KEY = "woe.history";
 export const MAX_RECORDS = 2000;
 
 function isRecord(r: unknown): r is Record<string, unknown> & { date: string } {
@@ -35,7 +35,7 @@ function isRecord(r: unknown): r is Record<string, unknown> & { date: string } {
  * contents) and their local date, and the list is saved back once.
  */
 export function loadHistory(storage?: Storage): SessionRecord[] {
-  const h = readJSON<unknown>(KEY, [], storage);
+  const h = readJSON<unknown>(KEYS.history, [], storage);
   if (!Array.isArray(h)) return [];
   let changed = false;
   const list = h.filter(isRecord).map((r) => {
@@ -45,14 +45,14 @@ export function loadHistory(storage?: Storage): SessionRecord[] {
     const localDate = typeof r.localDate === "string" ? r.localDate : isoDate(new Date(r.date));
     return { ...r, id, localDate } as unknown as SessionRecord;
   });
-  if (changed) writeJSON(KEY, list, storage);
+  if (changed) writeJSON(KEYS.history, list, storage);
   return list;
 }
 
 /** Save the whole history: sorted by date, newest MAX_RECORDS kept. */
 export function saveHistory(list: SessionRecord[], storage?: Storage): boolean {
   const sorted = [...list].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  return writeJSON(KEY, sorted.slice(-MAX_RECORDS), storage);
+  return writeJSON(KEYS.history, sorted.slice(-MAX_RECORDS), storage);
 }
 
 export function recordSession(rec: NewSessionRecord, storage?: Storage): SessionRecord {
@@ -60,7 +60,7 @@ export function recordSession(rec: NewSessionRecord, storage?: Storage): Session
   if (full.owner === undefined) delete full.owner;
   const h = loadHistory(storage);
   h.push(full);
-  writeJSON(KEY, h.slice(-MAX_RECORDS), storage);
+  writeJSON(KEYS.history, h.slice(-MAX_RECORDS), storage);
   return full;
 }
 
