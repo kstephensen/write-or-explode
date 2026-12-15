@@ -1302,16 +1302,112 @@ body.reviewing {
   margin: 0 0.15em;
 }
 
-.command-bar.asking .bar-q {
+/* ----- "Start a new draft?" ----- */
+
+.confirm {
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.6rem 1.6rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-raised);
   color: var(--fg);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+  font-family: var(--sans);
+  font-size: 15px;
+  outline: none;
 }
 
-.command-bar.asking .cmd {
+.confirm::backdrop {
+  background: rgb(10 9 8 / 0.6);
+  backdrop-filter: blur(2px);
+}
+
+.confirm[open] {
+  animation: confirm-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.confirm[open]::backdrop {
+  animation: backdrop-in 180ms ease-out;
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confirm[open],
+  .confirm[open]::backdrop {
+    animation: none;
+  }
+}
+
+.confirm-q {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.confirm-why {
+  margin: 0.4rem 0 1.2rem;
   color: var(--fg-dim);
 }
 
-.command-bar.asking .cmd-danger {
+.confirm-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0 -0.6rem;
+}
+
+.choice-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  padding: 0.55rem 0.6rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice-row:hover,
+.choice-row:focus-visible {
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+
+.choice-row .key {
+  min-width: 2.6em;
+  font-size: 11px;
+}
+
+.choice-danger {
   color: rgb(var(--danger-rgb));
+}
+
+.choice-danger:hover,
+.choice-danger:focus-visible {
+  background: rgb(var(--danger-rgb) / 0.1);
+}
+
+.confirm-stay {
+  display: flex;
+  margin: 0.9rem 0 0 auto;
+  font-size: 14px;
 }
 
 ::highlight(autofix) {
@@ -1320,7 +1416,8 @@ body.reviewing {
 }
 
 @media (hover: none) {
-  .cmd .key {
+  .cmd .key,
+  .choice-row .key {
     display: none;
   }
   .cmd {

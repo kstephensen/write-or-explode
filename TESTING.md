@@ -91,7 +91,7 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 
 - [ ] Finish a session, then refresh. The Done screen comes back with the draft, including edits made on the Done screen.
 - [ ] Close the tab with an unexported draft. The browser asks for confirmation.
-- [ ] ⌘↵ (Ctrl+Enter) with an unexported draft: the bar asks "Not exported yet." **Esc** keeps editing; **↵** discards and starts new; ⌘C / ⌘S export and then start new. Typing anything also keeps editing.
+- [ ] ⌘↵ (Ctrl+Enter) with an unexported draft: a card asks "Start a new draft?" over the dimmed draft, with the choices stacked (nothing wraps, on a phone too). **Esc** or a click outside keeps editing, with the caret back in the draft; **↵** discards and starts new; ⌘S / ⌘C export and then start new. Other keys do nothing while it asks.
 - [ ] After exporting, ⌘↵ goes straight to setup.
 - [ ] Copy or Download, then refresh. You're back on the setup screen with no prompt.
 - [ ] Mid-session (not yet complete), refresh. The draft is gone, by design.
