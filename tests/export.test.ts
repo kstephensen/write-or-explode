@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftFileContent, draftFilename } from "../src/export";
+import { draftFileContent, draftFilename, mimeFor } from "../src/export";
 import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, saveCompletedDraft } from "../src/storage";
 
 const date = new Date(2026, 11, 14, 9, 30);
@@ -27,6 +27,13 @@ describe("draftFileContent", () => {
   });
   it("omits the title line when empty and normalises trailing whitespace", () => {
     expect(draftFileContent("Body\n\n  ", "", "md")).toBe("Body\n");
+  });
+});
+
+describe("mimeFor", () => {
+  it("is text/markdown for .md and text/plain for .txt", () => {
+    expect(mimeFor("md")).toBe("text/markdown");
+    expect(mimeFor("txt")).toBe("text/plain");
   });
 });
 
