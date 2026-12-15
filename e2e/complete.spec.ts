@@ -123,3 +123,12 @@ test("an in-progress draft is never persisted", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
 });
+
+test("Write another starts from a blank prompt", async ({ page }) => {
+  await winWordsGoal(page, "An old prompt");
+  await page.getByRole("button", { name: "Download .md" }).click();
+  await page.getByRole("button", { name: "Write another" }).click();
+  await expect(page.locator("#title")).toHaveValue("");
+  await page.reload();
+  await expect(page.locator("#title")).toHaveValue("");
+});

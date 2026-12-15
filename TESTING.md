@@ -14,6 +14,13 @@ Browsers: ☐ Chrome (current) ☐ Safari (current) ☐ Chromium kiosk on Raspbe
 - [ ] Stop again and let the grace period run out. The screen shows **"Gone. Start again."** with the number of words deleted.
 - [ ] Click **Start again**. The editor is empty. With Hardcore off, Cmd/Ctrl+Z does **not** bring the text back. Refresh: the text isn't anywhere.
 
+## 1a. Look and feel
+
+- [ ] The setup screen shows the pixel bomb logo with crisp, square pixels (not blurry), and the browser tab shows the bomb favicon.
+- [ ] Losing a draft plays a short pixel explosion from where you stopped, then shows **Gone. Start again.** With "reduce motion" turned on in your system settings, it goes straight to Gone.
+- [ ] The Done screen shows the small defused bomb (green timer) beside **Done.**
+- [ ] **Write another** returns to setup with the prompt field empty.
+
 ## 1b. Paragraphs and scrolling
 
 - [ ] Press Enter while writing. A new paragraph starts with a small gap after the previous one (smaller than a blank line). Shift+Enter does the same.

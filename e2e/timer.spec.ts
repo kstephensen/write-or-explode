@@ -49,3 +49,27 @@ test("a lost draft can't be brought back with undo", async ({ page }) => {
   await editor(page).press(`${mod}+z`);
   await expect.poll(() => textOf(editor(page))).not.toMatch(/lost/);
 });
+
+test("losing plays the pixel explosion, then shows Gone", async ({ page }) => {
+  await open(page, { grace: 3 });
+  await start(page);
+  await editor(page).pressSequentially("about to blow");
+  await page.clock.runFor(3100);
+  await expect(page.locator("canvas.explosion")).toBeVisible();
+  await expectText(editor(page), ""); // the text goes with the blast
+  await expect(page.getByText("Gone. Start again.")).toBeHidden();
+  await page.clock.runFor(1500);
+  await expect(page.getByText("Gone. Start again.")).toBeVisible();
+  await expect(page.locator("canvas.explosion")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start again" })).toBeFocused();
+});
+
+test("with reduced motion there's no explosion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, { grace: 3 });
+  await start(page);
+  await editor(page).pressSequentially("calmly gone");
+  await page.clock.runFor(3100);
+  await expect(page.getByText("Gone. Start again.")).toBeVisible();
+  await expect(page.locator("canvas.explosion")).toHaveCount(0);
+});

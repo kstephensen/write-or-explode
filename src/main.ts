@@ -1,7 +1,9 @@
 import "./styles.css";
 import { DriveAuth, DriveError, getClientId, loadGis, saveDraftToDrive } from "./drive";
 import { Editor } from "./editor";
-import { caretToEnd, initEditing, plainTextBehaviour, readText, renderText, typewriter } from "./richtext";
+import { explode } from "./explosion";
+import { installIcons } from "./icons";
+import { caretRect, caretToEnd, initEditing, plainTextBehaviour, readText, renderText, typewriter } from "./richtext";
 import { copyText, downloadText, draftFileContent, draftFilename, type DownloadFormat } from "./export";
 import { IdleTimer } from "./idleTimer";
 import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./fullscreen";
@@ -153,6 +155,7 @@ function startSession(s: Settings): void {
     onTimeout: lose,
   });
   editor.reset();
+  editor.el.style.visibility = "";
   editor.setHardcore(s.hardcore);
   editor.setHideText(s.hideText);
   progress.render(session);
@@ -214,8 +217,11 @@ document.addEventListener("mousemove", (e) => {
 });
 
 function lose(): void {
-  if (!session) return;
+  if (!session || session.phase !== "writing") return;
   const words = session.words();
+  // Blow up from where the writing stopped.
+  const r = caretRect(editor.el) ?? editor.el.getBoundingClientRect();
+  const origin = { x: r.left + (r.width || 0) / 2, y: r.top + r.height / 2 };
   recordSession({
     date: new Date().toISOString(),
     goalType: session.settings.goalType,
@@ -226,11 +232,17 @@ function lose(): void {
   session.lose();
   timer?.stop();
   editor.setHardcore(false);
-  editor.reset();
+  editor.el.blur();
   setTyping(false);
   $("#lost-detail").textContent = words > 0 ? `${words.toLocaleString()} ${words === 1 ? "word" : "words"}, deleted.` : "";
-  show("lost");
-  $("#btn-restart").focus();
+  void explode(origin.x, origin.y, () => {
+    editor.reset();
+    editor.el.style.visibility = "hidden"; // no placeholder showing through the smoke
+  }).then(() => {
+    if (session?.phase !== "lost") return; // already restarted
+    show("lost");
+    $("#btn-restart").focus();
+  });
 }
 
 $("#btn-restart").addEventListener("click", () => startSession(settings));
@@ -487,6 +499,9 @@ $("#btn-another").addEventListener("click", () => {
   if (draft && !exported && !confirm("This draft hasn’t been exported. Discard it and start over?")) return;
   draft = null;
   clearCompletedDraft();
+  // A new piece starts from a blank prompt.
+  settings = { ...settings, title: "" };
+  saveSettings(settings);
   renderSetup();
   show("setup");
 });
@@ -524,6 +539,8 @@ if (new URLSearchParams(location.search).get("fullscreen") === "1") {
 }
 
 // ---------- Boot ----------
+
+installIcons();
 
 renderSetup();
 const saved = loadCompletedDraft();
