@@ -475,6 +475,7 @@ const bar = new CommandBar(
     else excludedFixes.add(key);
     renderAutoFixes();
   },
+  (key) => peekTypo(key),
 );
 let checker: Checker | null = null;
 let checkerLoading: Promise<Checker> | null = null;
@@ -568,13 +569,45 @@ let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
 function clearHighlights(): void {
   clearTimeout(highlightTimer);
-  if (canHighlight) CSS.highlights.delete("autofix");
+  if (canHighlight) {
+    CSS.highlights.delete("autofix");
+    CSS.highlights.delete("fixpeek"); // its positions go stale once the text changes
+  }
+}
+
+/**
+ * Mark every place a typo appears while its row in the auto-fix preview is
+ * pointed at, and bring the first one into view if none is on screen.
+ */
+function peekTypo(key: string | null): void {
+  if (!canHighlight) return;
+  const typo = key ? autoCandidates.find((c) => c.typo.key === key)?.typo : undefined;
+  if (!typo) {
+    CSS.highlights.delete("fixpeek");
+    return;
+  }
+  const ranges = typo.occurrences.map((o) => rangeFor(finalEl, o.start, o.end)).filter((r): r is Range => !!r);
+  CSS.highlights.set("fixpeek", new Highlight(...ranges));
+
+  const viewBottom = bar.root.getBoundingClientRect().top - 8; // above the command bar and its preview
+  const onScreen = (r: Range) => {
+    const b = r.getBoundingClientRect();
+    return b.bottom > 0 && b.top < viewBottom;
+  };
+  if (ranges.length && !ranges.some(onScreen)) {
+    const b = ranges[0].getBoundingClientRect();
+    window.scrollBy({
+      top: b.top - viewBottom / 2,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }
 }
 
 /** Briefly mark the words auto-fix changed, without touching the editor's DOM. */
 function highlight(marks: Array<{ start: number; end: number }>): void {
   if (!canHighlight) return;
   const ranges = marks.map((m) => rangeFor(finalEl, m.start, m.end)).filter((r): r is Range => !!r);
+  CSS.highlights.delete("fixpeek");
   CSS.highlights.set("autofix", new Highlight(...ranges));
   clearTimeout(highlightTimer);
   highlightTimer = setTimeout(clearHighlights, 2500);

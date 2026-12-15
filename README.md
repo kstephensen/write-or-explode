@@ -41,7 +41,7 @@ As a backstop, the text must always start with the last accepted text, so even a
 
 **Fixing typos:** with no backspace, typos pile up.
 
-*Auto-fix* changes only typos where the best suggestion is one typing slip away and clearly ahead of the next. So *teh*, *brwon* and *kindo f* get fixed, while names, rare words and toss-ups such as *wierd* (weird or wired?) are left for the review. Hover over or focus Auto-fix to see a scrollable list of what it will change, and untick any you want to keep as written. Afterwards the changed words glow briefly, and `⌘Z` / `Ctrl+Z` undoes the whole batch.
+*Auto-fix* changes only typos where the best suggestion is one typing slip away and clearly ahead of the next. So *teh*, *brwon* and *kindo f* get fixed, while names, rare words and toss-ups such as *wierd* (weird or wired?) are left for the review. Hover over or focus Auto-fix to see a scrollable list of what it will change, and untick any you want to keep as written. Point at (or Tab to) a word in the list to see every place it appears marked in your draft, scrolled into view if needed. Afterwards the changed words glow briefly, and `⌘Z` / `Ctrl+Z` undoes the whole batch.
 
 *Review* walks through the rest one at a time, each shown in its sentence with up to three suggestions:
 

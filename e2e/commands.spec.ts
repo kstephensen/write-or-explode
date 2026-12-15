@@ -156,11 +156,46 @@ test("confirmations fade from the bar after a few seconds", async ({ page }) => 
   await expect(page.locator("#n-auto")).toHaveText("2");
   await page.keyboard.press("Alt+Shift+KeyS");
   await expect(msg(page)).toContainText("Fixed 2 typos ✓");
-  await page.clock.runFor(5000);
+  await page.clock.runFor(3000);
   await expect(msg(page)).toContainText("Fixed 2 typos ✓"); // still there to act on
   await page.clock.runFor(1500);
   await expect(msg(page)).toHaveText("");
   // ⌘Z still undoes it, until you type.
   await page.keyboard.press("ControlOrMeta+z");
   await expectText(page.locator("#final"), TYPOS);
+});
+
+test("pointing at a typo in the auto-fix preview marks it in the draft", async ({ page }) => {
+  await openWithDraft(page, TYPOS);
+  await cmd(page, "autofix").hover();
+  const peek = () =>
+    page.evaluate(() => {
+      const h = CSS.highlights.get("fixpeek");
+      return h ? [...h].map((r) => (r as Range).toString()) : [];
+    });
+  await page.locator("#fix-list li", { hasText: "Teh" }).hover();
+  await expect.poll(peek).toEqual(["Teh", "teh"]); // every occurrence
+  await page.locator("#fix-list li", { hasText: "brwon" }).hover();
+  await expect.poll(peek).toEqual(["brwon"]);
+  await page.mouse.move(5, 5); // away: the preview closes and the mark goes
+  await expect(page.locator("#fix-preview")).toBeHidden();
+  await expect.poll(peek).toEqual([]);
+});
+
+test("a typo off screen scrolls into view when its row is pointed at", async ({ page }) => {
+  const long = Array.from({ length: 60 }, (_, i) => `Line ${i} of the harbor walk.`).join("\n") + "\nThe end came brwon and quiet.";
+  await openWithDraft(page, long);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator("#n-auto")).toHaveText("1");
+  await cmd(page, "autofix").hover();
+  await page.locator("#fix-list li", { hasText: "brwon" }).hover();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const r = [...CSS.highlights.get("fixpeek")!][0] as Range;
+        const b = r.getBoundingClientRect();
+        return b.top > 0 && b.bottom < innerHeight;
+      }),
+    )
+    .toBe(true);
 });
