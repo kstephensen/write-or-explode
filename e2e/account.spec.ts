@@ -123,3 +123,16 @@ test("a letter typed on the account button starts writing, and the spot is gone 
   await expect(editor(page)).toHaveText("T");
   await expect(account(page)).toBeHidden();
 });
+
+test("the account sits bottom-right on the Done screen too, and comes home with New draft", async ({ page }) => {
+  await open(page, { goalType: "words", amount: 50, grace: 15, beforeLoad: stub({ me: { status: 200, body: { user: ADA } } }).setup });
+  await expect(page.locator(".setup-bar").locator("#account")).toBeVisible();
+  await page.keyboard.type(Array.from({ length: 50 }, (_, i) => `w${i}`).join(" "));
+  await expect(page.getByRole("heading", { name: "Done." })).toBeVisible();
+  const doneBar = page.locator("#command-bar");
+  await expect(doneBar.locator("#account").getByRole("button", { name: /Ada/ })).toBeVisible();
+  await page.locator('[data-cmd="download"]').click();
+  await page.locator('[data-cmd="new"]').click();
+  await expectHome(page);
+  await expect(page.locator(".setup-bar").locator("#account").getByRole("button", { name: /Ada/ })).toBeVisible();
+});

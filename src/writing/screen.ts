@@ -1,12 +1,12 @@
 /**
- * The writing screen and the lost screen. The writing screen is also the home page: before the
+ * The writing screen, which is also the home page: before the
  * first keystroke ("ready") the settings bar, prompt and small print sit around the empty draft;
  * the first keystroke fades them out ("writing") and starts the session loop (idle timer,
- * progress, goal check). Losing blows the draft up and shows "Gone"; winning hands the finished
- * draft to `onWin`.
+ * progress, goal check). Losing blows the draft up and comes straight back to the home page,
+ * with "Gone." in the top spot; winning hands the finished draft to `onWin`.
  */
 import { recordRun } from "../account/sync";
-import { $, show } from "../app/dom";
+import { $, show, type DraftAnchor } from "../app/dom";
 import { caretRect } from "../lib/richtext";
 import type { CompletedDraft } from "../done/draft";
 import { goalAmount, type Settings } from "../setup/settings";
@@ -17,14 +17,14 @@ import { ProgressView } from "./progress";
 import { Session } from "./session";
 
 export interface WritingScreenDeps {
-  /** The current settings, for Start again on the lost screen. */
+  /** The current settings, to start again after losing. */
   settings: () => Settings;
   /** The first keystroke: lock the prompt and return the settings in force (with the prompt as it stands). */
   onBegin: () => Settings;
   /** The home page is showing again, waiting for the first keystroke. */
   onReady: () => void;
   /** The goal was met: the draft is done. The writing screen has already let go of it. */
-  onWin: (draft: CompletedDraft) => void;
+  onWin: (draft: CompletedDraft, anchor: DraftAnchor) => void;
 }
 
 export interface WritingScreen {
@@ -38,6 +38,7 @@ export interface WritingScreen {
 
 export function createWritingScreen(deps: WritingScreenDeps): WritingScreen {
   const screen = $("#screen-writing");
+  const goneLine = $("#gone-line");
   const editor = new Editor($("#editor"), screen, $("#tail"));
   const progress = new ProgressView($(".progress"), $("#progress-fill"), $("#status"));
   let session: Session | null = null;
@@ -51,10 +52,12 @@ export function createWritingScreen(deps: WritingScreenDeps): WritingScreen {
    */
   function setPhase(phase: "ready" | "writing"): void {
     screen.dataset.phase = phase;
+    if (phase === "writing") goneLine.hidden = true; // writing again: the last loss is old news
     screen.querySelectorAll<HTMLElement>(".chrome").forEach((el) => (el.inert = phase === "writing"));
   }
 
   function start(s: Settings, opts: { focus?: boolean } = {}): void {
+    goneLine.hidden = true;
     timer?.stop();
     session = new Session(s);
     timer = new IdleTimer({
@@ -166,14 +169,15 @@ export function createWritingScreen(deps: WritingScreenDeps): WritingScreen {
     editor.setHardcore(false);
     editor.el.blur();
     setTyping(false);
-    $("#lost-detail").textContent = words > 0 ? `${words.toLocaleString()} ${words === 1 ? "word" : "words"}, deleted.` : "";
     void explode(origin.x, origin.y, () => {
       editor.reset();
       editor.el.style.visibility = "hidden"; // no placeholder showing through the smoke
     }).then(() => {
       if (session?.phase !== "lost") return; // already restarted
-      show("lost");
-      $("#btn-restart").focus();
+      // Straight back to the home page, ready to go again: just start typing.
+      start(deps.settings());
+      goneLine.textContent = words > 0 ? `Gone. ${words.toLocaleString()} ${words === 1 ? "word" : "words"}, deleted.` : "Gone.";
+      goneLine.hidden = false;
     });
   }
 
@@ -192,6 +196,7 @@ export function createWritingScreen(deps: WritingScreenDeps): WritingScreen {
     editor.setDanger(0);
     setTyping(false);
     progress.render(session);
+    const anchor = measureDraft();
     const d: CompletedDraft = {
       text: session.text,
       title: session.settings.title,
@@ -201,10 +206,20 @@ export function createWritingScreen(deps: WritingScreenDeps): WritingScreen {
     };
     session = null;
     editor.reset(); // the draft now lives in the completion view only
-    deps.onWin(d);
+    deps.onWin(d, anchor);
   }
 
-  $("#btn-restart").addEventListener("click", () => start(deps.settings()));
+  /** Where the draft is on screen right now (the hide-text line, when that's all that shows). */
+  function measureDraft(): DraftAnchor {
+    if (screen.classList.contains("hide-text")) {
+      const top = $("#tail").getBoundingClientRect().top;
+      return { firstLineTop: top, caretTop: top };
+    }
+    return {
+      firstLineTop: editor.el.getBoundingClientRect().top, // where the text starts, before any scrolling
+      caretTop: caretRect(editor.el)?.top ?? null,
+    };
+  }
 
   return {
     start,
