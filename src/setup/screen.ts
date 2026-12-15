@@ -185,6 +185,20 @@ export function createSetupScreen(deps: SetupScreenDeps): SetupScreen {
     deps.focusDraft(); // straight back to writing
   });
 
+  // Tooltips step aside once you type (say Enter from a custom field, on to the draft, with the
+  // mouse still resting on the bar) and come back when the mouse moves. Tab and the arrows keep
+  // them, so they still show for the setting you've moved to.
+  const NAV_KEYS = new Set(["Tab", "Shift", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+  let pointer = { x: -1, y: -1 };
+  document.addEventListener("keydown", (e) => {
+    if (!NAV_KEYS.has(e.key)) form.classList.add("tips-off");
+  });
+  document.addEventListener("mousemove", (e) => {
+    const moved = Math.abs(e.clientX - pointer.x) + Math.abs(e.clientY - pointer.y);
+    pointer = { x: e.clientX, y: e.clientY };
+    if (moved >= 4) form.classList.remove("tips-off");
+  });
+
   function setLocked(locked: boolean): void {
     titleInput.readOnly = locked;
     titleInput.tabIndex = locked ? -1 : 0;

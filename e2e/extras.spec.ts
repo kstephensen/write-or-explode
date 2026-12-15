@@ -146,3 +146,22 @@ test("full screen toggles from the button and ?fullscreen=1 enters on first gest
   await page.locator("#btn-fullscreen").click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
 });
+
+test("a setting's tooltip steps aside after Enter from its custom field, and comes back when the mouse moves", async ({ page }) => {
+  await open(page);
+  const grace = page.locator('fieldset[aria-label="Grace period"]');
+  const tipShown = () =>
+    grace.evaluate((el) => {
+      const tip = getComputedStyle(el, "::after");
+      return tip.visibility === "visible" && tip.display !== "none";
+    });
+  await page.locator("#grace").click();
+  await page.keyboard.type("7");
+  await page.keyboard.press("Enter");
+  await expect(editor(page)).toBeFocused();
+  await expect.poll(tipShown).toBe(false);
+  const box = (await page.locator("#grace").boundingBox())!;
+  await page.mouse.move(box.x + 2, box.y + 2);
+  await page.mouse.move(box.x + 12, box.y + 6);
+  await expect.poll(tipShown).toBe(true);
+});

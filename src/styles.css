@@ -318,6 +318,11 @@ textarea {
     visibility 0s linear 400ms;
 }
 
+/* Off once you type, until the mouse moves (setup/screen.ts). */
+.tips-off [data-tip]::after {
+  display: none;
+}
+
 /* A chip's own note wins over its group's. */
 [data-tip]:has([data-tip]:hover)::after {
   opacity: 0;
