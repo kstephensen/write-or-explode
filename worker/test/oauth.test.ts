@@ -59,8 +59,6 @@ describe("GET /api/auth/google (off to Google)", () => {
       access_type: "offline",
       include_granted_scopes: "true",
       state: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
-      code_challenge: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
-      code_challenge_method: "S256",
       prompt: "select_account",
     });
     expect(res.headers.get("Cache-Control")).toBe("no-store");
@@ -72,13 +70,6 @@ describe("GET /api/auth/google (off to Google)", () => {
     expect(prod).toMatch(/^__Host-woe_oauth=[A-Za-z0-9_-]+; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=600$/);
     const local = (await start(LOCAL)).state!;
     expect(local).toMatch(/^woe_oauth=[A-Za-z0-9_-]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=600$/);
-  });
-
-  it("never puts the PKCE verifier in the URL", async () => {
-    const { google, state } = await start();
-    const value = state!.split(";")[0].split("=")[1];
-    const st = JSON.parse(atob(value.replace(/-/g, "+").replace(/_/g, "/"))) as { v: string };
-    expect(google!.toString()).not.toContain(st.v);
   });
 
   it("refuses plain http on any other host", async () => {
@@ -139,7 +130,7 @@ describe("GET /api/auth/google/callback (back from Google)", () => {
     expect(callback.headers.get("Location")).toBe("http://localhost:5173/");
   });
 
-  it("sends Google the code, our client and secret, the PKCE verifier and the callback URL", async () => {
+  it("sends Google the code, our client and secret, and the callback URL (no PKCE: the documented web server flow)", async () => {
     await signInFlow();
     const exchange = tokenCalls().find((r) => r.form.get("grant_type") === "authorization_code")!;
     expect(Object.fromEntries(exchange.form)).toEqual({
@@ -147,7 +138,6 @@ describe("GET /api/auth/google/callback (back from Google)", () => {
       client_id: GOOGLE_CLIENT_ID,
       client_secret: "test-secret",
       redirect_uri: `${PROD}${CALLBACK}`,
-      code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
       grant_type: "authorization_code",
     });
   });
@@ -209,11 +199,11 @@ describe("GET /api/auth/google/callback (back from Google)", () => {
     expect(await count("SELECT count(*) AS n FROM users")).toBe(0);
   });
 
-  it("refuses a code Google won't exchange (spent, or a wrong PKCE verifier)", async () => {
+  it("refuses a code Google won't exchange (spent, or issued for another redirect_uri)", async () => {
     const { state, google } = await start();
     const s = google!.searchParams.get("state")!;
-    const wrongChallenge = issueCode({ idToken: await signToken(), challenge: "not-the-challenge" });
-    for (const code of ["used", wrongChallenge]) {
+    const elsewhere = issueCode({ idToken: await signToken(), redirectUri: "https://evil.example/callback" });
+    for (const code of ["used", elsewhere]) {
       const res = await call(nav(`${PROD}${CALLBACK}?code=${code}&state=${s}`, state!.split(";")[0]));
       expect(res.headers.get("Location")).toBe(`${PROD}/?auth=failed`);
     }
@@ -293,7 +283,7 @@ describe("sign-in and Drive", () => {
     let google = location(first);
     let cookie = cookiePair(first, /woe_oauth=/);
     for (let trip = 1; trip <= 2; trip++) {
-      const code = issueCode({ idToken: await signToken(), refreshToken: null, challenge: google.searchParams.get("code_challenge") });
+      const code = issueCode({ idToken: await signToken(), refreshToken: null });
       const res = await call(nav(`${PROD}${CALLBACK}?code=${code}&state=${google.searchParams.get("state")}`, cookie));
       if (trip === 1) {
         expect(location(res).searchParams.get("prompt")).toBe("consent");

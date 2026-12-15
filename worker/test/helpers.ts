@@ -49,7 +49,6 @@ interface IssuedCode {
   idToken: string;
   scope: string;
   refreshToken: string | null;
-  challenge: string | null;
   redirectUri: string | null;
 }
 const codes = new Map<string, IssuedCode>();
@@ -66,17 +65,12 @@ export function resetFakeGoogle(): void {
 
 /**
  * Make a code the fake token endpoint will accept once, as Google would after the consent screen.
- * challenge and redirectUri, when given, are checked against code_verifier and redirect_uri.
+ * redirectUri, when given, is checked against the exchange's redirect_uri.
  */
 export function issueCode(c: Partial<IssuedCode> & { idToken: string }): string {
   const code = `code-${++codeCount}`;
-  codes.set(code, { scope: SIGN_IN_SCOPES, refreshToken: `rt-${codeCount}`, challenge: null, redirectUri: null, ...c });
+  codes.set(code, { scope: SIGN_IN_SCOPES, refreshToken: `rt-${codeCount}`, redirectUri: null, ...c });
   return code;
-}
-
-async function sha256url(s: string): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
-  return btoa(String.fromCharCode(...d)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 /**
@@ -108,7 +102,6 @@ export const fakeGoogle: typeof fetch = async (input, init) => {
   codes.delete(code); // single use
   if (!issued) return reply(400, { error: "invalid_grant" });
   if (issued.redirectUri && form.get("redirect_uri") !== issued.redirectUri) return reply(400, { error: "redirect_uri_mismatch" });
-  if (issued.challenge && (await sha256url(form.get("code_verifier") ?? "")) !== issued.challenge) return reply(400, { error: "invalid_grant" });
   const body: Record<string, unknown> = { access_token: "ignored", id_token: issued.idToken, scope: issued.scope, token_type: "Bearer", expires_in: 3599 };
   if (issued.refreshToken) body.refresh_token = issued.refreshToken;
   return reply(200, body);
@@ -171,8 +164,8 @@ export interface FlowOpts {
 }
 
 /**
- * The whole full-page sign-in: GET /api/auth/google, "Google" issues a code bound to the PKCE
- * challenge and redirect_uri from that redirect, then GET the callback with the state cookie.
+ * The whole full-page sign-in: GET /api/auth/google, "Google" issues a code bound to the
+ * redirect_uri from that redirect, then GET the callback with the state cookie.
  * Follows one bounce back to Google (prompt=consent) the same way. Returns the final response.
  */
 export async function signInFlow(base = PROD, o: FlowOpts = {}): Promise<{ start: Response; callback: Response; bounced: boolean }> {
@@ -194,7 +187,6 @@ export async function signInFlow(base = PROD, o: FlowOpts = {}): Promise<{ start
       scope: o.scope ?? SIGN_IN_SCOPES,
       // After prompt=consent, Google always sends a refresh token.
       ...(o.refreshToken === undefined || bounced ? {} : { refreshToken: o.refreshToken }),
-      challenge: p.get("code_challenge"),
       redirectUri: p.get("redirect_uri"),
     });
     const cb = new URL(p.get("redirect_uri")!);

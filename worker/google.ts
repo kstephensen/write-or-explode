@@ -111,12 +111,12 @@ async function postForm(url: string, form: Record<string, string>, fetchFn: type
 
 /**
  * Exchange the code Google sent to our callback for tokens. redirect_uri must be the callback
- * URL the authorization request used, and code_verifier the PKCE verifier behind its challenge.
+ * URL the authorization request used. This is the flow in Google's guide for web server apps:
+ * the client secret is what proves the code is ours, so PKCE isn't used.
  */
 export async function exchangeCode(
   code: string,
   redirectUri: string,
-  codeVerifier: string,
   clientSecret: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<CodeTokens> {
@@ -124,7 +124,7 @@ export async function exchangeCode(
   try {
     reply = await postForm(
       GOOGLE_TOKEN_URL,
-      { code, client_id: GOOGLE_CLIENT_ID, client_secret: clientSecret, redirect_uri: redirectUri, code_verifier: codeVerifier, grant_type: "authorization_code" },
+      { code, client_id: GOOGLE_CLIENT_ID, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: "authorization_code" },
       fetchFn,
     );
   } catch {

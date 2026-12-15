@@ -2,7 +2,7 @@
  * Full-page sign-in with Google (the authorization code flow, redirect mode).
  *
  *   GET /api/auth/google?return=<origin>[&drive=1]
- *     Sets a short-lived state cookie (state, PKCE verifier, where to go back) and sends the
+ *     Sets a short-lived state cookie (state, where to go back) and sends the
  *     browser to Google. drive=1 is "connect Drive": Save to Drive, signed in, before Drive was
  *     allowed (or after Google revoked it).
  *   GET /api/auth/google/callback?code&state | ?error&state
@@ -29,8 +29,6 @@ export const STATE_TTL_MS = 10 * 60 * 1000;
 export interface OAuthState {
   /** state: 32 random bytes, base64url */
   s: string;
-  /** PKCE code_verifier */
-  v: string;
   /** the app origin to go back to */
   r: string;
   /** the redirect_uri sent to Google (the exchange must repeat it exactly) */
@@ -63,8 +61,8 @@ function decodeState(value: string): OAuthState | null {
   try {
     const bin = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
     const st = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))) as Partial<OAuthState>;
-    if (typeof st.s !== "string" || typeof st.v !== "string" || typeof st.r !== "string" || typeof st.u !== "string" || typeof st.t !== "number") return null;
-    return { s: st.s, v: st.v, r: st.r, u: st.u, d: st.d === 1 ? 1 : 0, c: st.c === 1 ? 1 : 0, t: st.t };
+    if (typeof st.s !== "string" || typeof st.r !== "string" || typeof st.u !== "string" || typeof st.t !== "number") return null;
+    return { s: st.s, r: st.r, u: st.u, d: st.d === 1 ? 1 : 0, c: st.c === 1 ? 1 : 0, t: st.t };
   } catch {
     return null;
   }
@@ -87,10 +85,6 @@ function sameString(a: string, b: string): boolean {
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
-}
-
-async function pkceChallenge(verifier: string): Promise<string> {
-  return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
 }
 
 /**
@@ -129,8 +123,6 @@ async function googleRedirect(mode: CookieMode, st: OAuthState, opts: { prompt: 
   p.set("access_type", "offline");
   p.set("include_granted_scopes", "true");
   p.set("state", st.s);
-  p.set("code_challenge", await pkceChallenge(st.v));
-  p.set("code_challenge_method", "S256");
   p.set("prompt", opts.prompt);
   if (opts.loginHint) p.set("login_hint", opts.loginHint);
   return redirect(auth.toString(), [...extraCookies, stateCookie(mode, encodeState(st), STATE_TTL_MS / 1000)]);
@@ -143,7 +135,7 @@ export const startAuth: Handler = async ({ request, url, env, db, now }) => {
   const returnTo = safeReturn(url, url.searchParams.get("return"));
   if (!env.GOOGLE_CLIENT_SECRET) return redirect(back(returnTo, { auth: "unavailable" }));
   const drive = url.searchParams.get("drive") === "1";
-  const st: OAuthState = { s: newToken(), v: newToken(), r: returnTo, u: url.origin + AUTH_CALLBACK_PATH, d: drive ? 1 : 0, c: 0, t: now };
+  const st: OAuthState = { s: newToken(), r: returnTo, u: url.origin + AUTH_CALLBACK_PATH, d: drive ? 1 : 0, c: 0, t: now };
   if (!drive) return googleRedirect(mode, st, { prompt: "select_account" });
   // Connecting Drive: straight to the consent screen for the account that's signed in.
   // prompt=consent makes Google send a new refresh token.
@@ -192,7 +184,7 @@ async function finishSignIn({ request, url, env, db, deps, now }: Ctx, mode: Coo
 
   let tokens, profile;
   try {
-    tokens = await exchangeCode(code, st.u, st.v, env.GOOGLE_CLIENT_SECRET, deps.googleFetch);
+    tokens = await exchangeCode(code, st.u, env.GOOGLE_CLIENT_SECRET, deps.googleFetch);
     profile = await verifyGoogleIdToken(tokens.idToken, deps.getKey, new Date(now));
   } catch (e) {
     if (e instanceof SignInError) return redirect(back(returnTo, { auth: SIGN_IN_RESULT[e.code] }), [clear]);
@@ -217,7 +209,7 @@ async function finishSignIn({ request, url, env, db, deps, now }: Ctx, mode: Coo
     } else if (!st.c) {
       // Drive allowed before (an older grant), but nothing stored: once, ask again with
       // prompt=consent, which makes Google send a refresh token. Already signed in by now.
-      const again: OAuthState = { ...st, s: newToken(), v: newToken(), c: 1, t: now };
+      const again: OAuthState = { ...st, s: newToken(), c: 1, t: now };
       return googleRedirect(mode, again, { prompt: "consent", loginHint: profile.email }, [session]);
     }
   } else if (driveGranted && !key) {
