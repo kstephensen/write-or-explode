@@ -2,3 +2,8 @@
 # The web client's secret, from Google Cloud console → Google Auth Platform → Clients.
 # On the live site it's a Worker secret: npx wrangler secret put GOOGLE_CLIENT_SECRET
 GOOGLE_CLIENT_SECRET=
+
+# 32 random bytes, base64: openssl rand -base64 32. Encrypts the Drive refresh tokens the Worker
+# keeps for signed-in people. Use a different one on the live site:
+# npx wrangler secret put DRIVE_TOKEN_KEY
+DRIVE_TOKEN_KEY=

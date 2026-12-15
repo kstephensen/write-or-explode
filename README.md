@@ -69,19 +69,21 @@ A misspelling that appears several times is one step, and the fix changes every 
 **Save to Drive** (`⌘⇧S`) saves the finished draft as a **Google Doc**, named like *2026-12-15 Title*. Drive makes it from the same Markdown Download's `.md` makes, so the title becomes the Doc's heading. To keep a Markdown or text file, use Download.
 
 - **Where it goes:** a **Write or Explode** folder the app makes in your Drive, until you choose another. Hover (or tab to) Save to Drive for a small card: the folder, **Open** to open it in Drive, **Change** to pick another with Google's folder picker (it starts in My Drive), and when this draft was saved there. Changing the folder after a save moves that Doc there too, and later saves go there. If the chosen folder is gone or won't take a file, it goes to Write or Explode instead, and the message says so.
-- **Access:** the first save in a visit opens Google's sign-in window. The app asks only for the `drive.file` permission, which covers the files it makes and the folders you pick for it, not the rest of your Drive.
-- **Nothing is kept:** the Google access token stays in memory and is gone when the page closes. Only the chosen folder's name and ID are kept, in `localStorage`.
+- **Access:** the app asks only for the `drive.file` permission, which covers the files it makes and the folders you pick for it, not the rest of your Drive.
+  - **Signed in** (see Accounts), there's no Google window at all, on any device you're signed in on: you allowed Drive when you signed in. If you unticked Drive then, or Google has since revoked it, the first save takes you to Google once to allow it, and the save carries on when you're back.
+  - **Signed out**, the first save in a visit opens Google's sign-in window.
+- **What's kept:** in the page, the Google access token stays in memory and is gone when it closes. The chosen folder's name and ID are kept in `localStorage`. Signed in, the server keeps Google's refresh token, encrypted (see Accounts).
 - **Where it works:** on writeorexplode.com and `localhost`. It's hidden when you open `index.html` from disk and on preview URLs, because Google only accepts sign-ins from addresses registered with it.
 - **Testing mode:** while the Google app is in testing, only accounts listed as test users can save.
 
 ## Accounts
 
-Accounts are optional. **Sign in** in the bar at the bottom of the start page opens Google's account picker, and your streak and stats follow you across devices. The first time you sign in on a device, the stats already on it (from while you were signed out) are added to your account. Everything works the same without an account, and drafts never leave your device.
+Accounts are optional. **Sign in** in the bar at the bottom of the start page takes you to Google and back. Your streak and stats follow you across devices, and Save to Drive works without a Google window. The first time you sign in on a device, the stats already on it (from while you were signed out) are added to your account. Everything works the same without an account, and drafts never leave your device.
 
-- **How it works:** Google's popup returns a one-time code, and the Worker exchanges it with Google for your verified identity (the `openid email profile` permission only). Google's library loads only when you reach for Sign in, so signed-out visitors load nothing from Google.
-- **What's stored:** your Google account id, email, name and profile picture, a sign-in session (only a hash of its token), and one row per finished or exploded run: when it ended, its local date, the goal, the word count, and whether you made it. Nothing you write is stored, not even titles.
+- **How it works:** a full-page trip, no popup. The Worker sends you to Google (`/api/auth/google`) asking for `openid email profile` and `drive.file` on one consent screen, with a state cookie and PKCE. Google sends you back to `/api/auth/google/callback` with a one-time code, which the Worker exchanges for your verified identity and a refresh token for Drive. Nothing loads from Google in the page.
+- **What's stored:** your Google account id, email, name and profile picture, a sign-in session (only a hash of its token), Google's refresh token for Drive (encrypted with AES-256-GCM, never sent to the browser), and one row per finished or exploded run: when it ended, its local date, the goal, the word count, and whether you made it. Nothing you write is stored, not even titles.
 - **Syncing:** happens in the background when you load the page, sign in, finish a run, or come back online. If it can't reach the server, it tries again next time. The account menu says whether your stats are synced. Runs recorded while someone else was signed in on the same browser stay theirs.
-- **Sign out** ends the session on this device. **Delete account…** removes your account and everything stored with it. Your drafts and stats on this device stay.
+- **Sign out** ends the session on this device; Drive keeps working on your other devices. **Disconnect Google Drive** (in the account menu) revokes the app's Drive access with Google and deletes the stored token. **Delete account…** does that too, and removes your account and everything stored with it. Your drafts and stats on this device stay.
 - Sign-in only shows on writeorexplode.com and on `localhost`. It's hidden when the page is opened from disk, when you're offline, and anywhere the API isn't running (such as `npm run dev` on its own, `npm run preview` and the Pi).
 
 ## Quick start
@@ -97,14 +99,14 @@ npm run dev          # http://localhost:5173
 
 To choose a Drive folder locally, copy `.env.example` to `.env.local` and add a Google Picker API key. Without one, Save to Drive still works and uses the Write or Explode folder.
 
-To work on sign-in, also run the API locally. It needs no Cloudflare login; the database is a local file in `.wrangler/`. It does need the Google client's secret: copy `.dev.vars.example` to `.dev.vars` (gitignored) and paste it in, from Google Cloud console → Google Auth Platform → Clients.
+To work on sign-in, also run the API locally. It needs no Cloudflare login; the database is a local file in `.wrangler/`. It does need two secrets: copy `.dev.vars.example` to `.dev.vars` (gitignored), paste in the Google client's secret (Google Cloud console → Google Auth Platform → Clients), and make a Drive token key with `openssl rand -base64 32`.
 
 ```sh
 npm run dev:api      # builds, sets up the local database, then serves the app and /api at http://localhost:8787
 npm run dev          # in a second terminal: http://localhost:5173 with hot reload, /api passed through to :8787
 ```
 
-Use `localhost`, not `127.0.0.1`: Google only accepts the origins registered for this app's client ID (`localhost`, `localhost:5173` and `localhost:8787`). To look at the local data: `npx wrangler d1 execute write-or-explode --local --command "select * from users"`.
+Use `localhost`, not `127.0.0.1`: Google only accepts the origins and redirect URIs registered for this app's client ID (`localhost`, `localhost:5173` and `localhost:8787`, and `/api/auth/google/callback` on the last two). To look at the local data: `npx wrangler d1 execute write-or-explode --local --command "select * from users"`.
 
 Other scripts:
 
@@ -120,7 +122,12 @@ Other scripts:
 
 ## Deploying
 
-The live site is [writeorexplode.com](https://writeorexplode.com), served by [Cloudflare Workers static assets](https://developers.cloudflare.com/workers/static-assets/). `wrangler.jsonc` tells Cloudflare to serve `dist/` on that domain. Only `/api/*` runs the Worker (`worker/index.ts`); everything else is served straight from `dist/`. The Worker stores accounts in a [D1](https://developers.cloudflare.com/d1/) database. Its one secret is the Google client's, for exchanging sign-in codes; set it once with `npx wrangler secret put GOOGLE_CLIENT_SECRET`. Without it, sign-in answers "isn't available right now". The Google client ID is public.
+The live site is [writeorexplode.com](https://writeorexplode.com), served by [Cloudflare Workers static assets](https://developers.cloudflare.com/workers/static-assets/). `wrangler.jsonc` tells Cloudflare to serve `dist/` on that domain. Only `/api/*` runs the Worker (`worker/index.ts`); everything else is served straight from `dist/`. The Worker stores accounts in a [D1](https://developers.cloudflare.com/d1/) database. It has two secrets, each set once with `npx wrangler secret put <NAME>`:
+
+- `GOOGLE_CLIENT_SECRET`: the Google client's, for exchanging sign-in codes and refreshing Drive tokens. Without it, sign-in says "Couldn't reach Google".
+- `DRIVE_TOKEN_KEY`: 32 random bytes, base64 (`openssl rand -base64 32`), that encrypt the stored Drive refresh tokens. Use a different one from your local `.dev.vars`. Without it, sign-in still works but Drive isn't kept, so Save to Drive takes signed-in people to Google each time. Changing it makes the stored tokens unreadable: everyone reconnects Drive once.
+
+The Google client ID is public. Google's client needs these **Authorized redirect URIs**: `https://writeorexplode.com/api/auth/google/callback`, the same on `www.`, and `http://localhost:8787/api/auth/google/callback` and `http://localhost:5173/api/auth/google/callback` for local work. While the Google app is in **Testing**, only its test users can sign in and Drive tokens expire after 7 days; publish it (Google Auth Platform → Audience) for everyone else.
 
 Deploys run through Cloudflare's GitHub integration (*Workers Builds*). Every push to `main` builds and goes live:
 
@@ -178,7 +185,7 @@ src/richtext.ts       paragraph editor (contenteditable ↔ plain text), caret, 
 src/progress.ts       progress bar and status line
 src/export.ts         copy, download, filenames
 src/drive.ts          Save to Drive: Drive API calls, chosen folder, app folder fallback
-src/google.ts         Google's library (sign-in popup, Drive token) and the folder Picker, loaded only when needed
+src/google.ts         Drive access tokens (from the Worker when signed in, Google's popup when not) and the folder Picker
 src/explosion.ts      the 8-bit explosion when a draft is lost
 src/icons.ts          favicons (inlined, so the build stays one file)
 src/assets/           logo (96×96, shown at 2×), defused bomb, favicons
@@ -193,7 +200,7 @@ src/sync.ts           stats sync: pulls the account's runs, merges by id, upload
 src/ids.ts            run ids (random, or stable ones for records saved before ids existed)
 shared/google.ts      Google client ID and sign-in origins (used by the app and the Worker)
 shared/runs.ts        the synced run format, its limits and validation (used by the app and the Worker)
-worker/               the Worker: /api routes, Google ID token checks, sessions, accounts, runs; tests in worker/test
+worker/               the Worker: /api routes, sign-in with Google (oauth.ts), sessions, accounts, runs, Drive tokens (drive.ts, crypto.ts); tests in worker/test
 migrations/           D1 database schema (SQL migrations)
 src/prompts.json      essay prompts
 tests/                unit tests (Vitest)

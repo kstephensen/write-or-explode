@@ -106,7 +106,7 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 
 ## 8. Save to Google Drive
 
-**Setup:** put the Picker key in `.env.local` (see `.env.example`), run `npm run dev`, and open http://localhost:5173 in Chrome, signed in to a Google account that's listed as a test user. A *Drive test* title and a 50-word goal keep it quick.
+**Setup:** put the Picker key in `.env.local` (see `.env.example`), run `npm run dev`, and open http://localhost:5173 in Chrome, signed in to a Google account that's listed as a test user. A *Drive test* title and a 50-word goal keep it quick. These checks are **signed out** (the popup); the signed-in ones are at the end.
 
 - [ ] Finish a draft. The bar shows **⌘⇧S Save to Drive**. Hover it: a card says "Saves to 📁 Write or Explode", with **Change**, and "Not saved there yet." (no **Open** until that folder exists). The built `dist/index.html` opened from disk doesn't show the button, and neither does a preview URL.
 - [ ] Press ⌘⇧S (Ctrl+Shift+S). Google's window asks for access to "files this app uses" only. Allow it. The bar says "Saved to 📁 Write or Explode ✓" and it fades after a few seconds. Hover the button: **Open** opens the Write or Explode folder (in My Drive) in a new tab, and the card says when this draft was saved. The file is a **Google Doc** named like *2026-12-15 Drive test*, with the title as its heading and the paragraphs of the draft.
@@ -129,17 +129,29 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 - [ ] Raspberry Pi kiosk (`http://localhost:5173/?fullscreen=1`): Google's window opens, closes itself after you allow access, and the save works.
 - [ ] After the deploy, on https://writeorexplode.com: the first two checks and the folder check.
 
+**Signed in** (setup as in §9, at http://localhost:8787):
+
+- [ ] Sign in, allowing Drive on Google's screen. Finish a draft and press ⌘⇧S: no Google window, "Saved to 📁 …". DevTools → Network shows `POST /api/drive/token` and nothing from accounts.google.com.
+- [ ] Reload a finished draft (or open a second browser signed in to the same account) and save: still no Google window.
+- [ ] **Change** the folder while signed in: the Picker opens with no sign-in window first.
+- [ ] Sign in again, this time unticking the Drive box. Save: the page goes to Google's Drive consent and back by itself, with no "Leave site?" prompt; the Done screen is back with the draft, and it saves. Repeat, but press Cancel at Google: "Drive access wasn't allowed, so nothing was saved.", and the draft is still there.
+- [ ] Same as above, from ⌘↵ → **⌘⇧S Save to Drive, then start new**: after Google, it saves and then opens the start page.
+- [ ] Account menu → **Disconnect Google Drive**: "Google Drive disconnected.", and the app is gone from myaccount.google.com/connections. The next save goes to Google to allow Drive again.
+- [ ] Remove the app at myaccount.google.com/connections, then save in a new tab: one trip to Google to allow Drive, then it saves.
+
 ## 9. Accounts (optional sign-in)
 
-**Setup:** put the Google client secret in `.dev.vars` (see `.dev.vars.example`), then `npm run dev:api` (builds, sets up the local database, serves http://localhost:8787). For hot reload, also run `npm run dev` and use http://localhost:5173. Use `localhost`, not `127.0.0.1`.
+**Setup:** put the Google client secret and a Drive token key in `.dev.vars` (see `.dev.vars.example`), check the client has the localhost redirect URIs (README → Deploying), then `npm run dev:api` (builds, sets up the local database, serves http://localhost:8787). For hot reload, also run `npm run dev` and use http://localhost:5173. Use `localhost`, not `127.0.0.1`.
 
-- [ ] Open http://localhost:8787. The start page's bottom bar shows a plain **Sign in**, styled like Full screen next to it. DevTools → Network shows nothing from Google until you hover or tab to it.
-- [ ] Click **Sign in**. Google's account picker opens in a popup and asks only for your name, email and picture. Choose an account: your avatar and first name replace the button. Refresh: still signed in.
-- [ ] Close Google's popup without choosing: just the **Sign in** button again, no message.
-- [ ] The same works at http://localhost:5173 with `npm run dev` running alongside.
+- [ ] Open http://localhost:8787. The start page's bottom bar shows a plain **Sign in**, styled like Full screen next to it. DevTools → Network shows nothing from Google.
+- [ ] Click **Sign in**. The whole page goes to Google (no popup): choose an account; Google asks for your name, email and picture, and for "files this app uses" in Drive. Allow it: you're back on the start page with your avatar and first name in place of the button, and the address bar is clean. Refresh: still signed in. DevTools → Application → Cookies: `woe_oauth` is gone.
+- [ ] Sign in and press **Cancel** at Google: back on the start page with **Sign in**, no message.
+- [ ] Sign in, and press the browser's Back button on Google's page: **Sign in** works again.
+- [ ] The same works at http://localhost:5173 with `npm run dev` running alongside, and you come back to :5173. (Note which `redirect_uri` Google got: `:5173` or `:8787`.)
+- [ ] Sign in with an account that granted Drive before (through the signed-out popup), on a fresh database: Google shows its consent screen a second time, once, and Drive then works with no window. 
 - [ ] Click your name. The menu says *Signed in as* your email. **Esc** or a click outside closes it.
 - [ ] **Sign out**: the button comes back. Refresh: still signed out.
-- [ ] Sign in again, then **Delete account…**: a card asks *Delete your account?* **Cancel** keeps it. **Delete account** shows *Account deleted.*, then the button. `npx wrangler d1 execute write-or-explode --local --command "select count(*) from users"` is 0. Your streak and words on the start page haven't changed.
+- [ ] Sign in again, then **Delete account…**: a card asks *Delete your account?* **Cancel** keeps it. **Delete account** shows *Account deleted.*, then the button. `npx wrangler d1 execute write-or-explode --local --command "select count(*) from users"` is 0, and so is `drive_credentials`. The app is gone from myaccount.google.com/connections. Your streak and words on the start page haven't changed.
 - [ ] Enter with focus on your name starts writing (like everywhere else on the start page); the account spot isn't on the writing screen.
 - [ ] Safari on localhost: sign in works and survives a refresh.
 - [ ] `npm run dev` on its own (no Worker): no account spot, and everything else works.
@@ -147,7 +159,8 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 - [ ] Offline (DevTools → Network → Offline), reload: no account spot, and writing works.
 - [ ] Pi: `npm run preview` + kiosk: no account spot.
 - [ ] After deploy, on https://writeorexplode.com and https://www.writeorexplode.com: sign in works. DevTools → Application → Cookies shows `__Host-woe_session`, HttpOnly, Secure, SameSite Lax.
-- [ ] After deploy, sign in with a Google account that isn't a listed test user of the OAuth app. It works (basic profile sign-in isn't limited to test users).
+- [ ] After the OAuth app is published and deployed, sign in with a Google account that isn't a test user: it works, Drive included. (While the app is in Testing, Google refuses accounts that aren't test users, because sign-in asks for Drive.)
+- [ ] A week after signing in on the live site (published app), Save to Drive still opens no window.
 - [ ] A branch preview URL shows no account spot.
 
 ## 10. Stats sync
