@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { findWords, sentenceAround } from "../src/spell/tokens";
+import { findWords, sentenceAround, sentenceBounds } from "../src/spell/tokens";
 import { adjacentKeys, confidentFix, matchCase, rankSuggestions, splitCandidates, typoDistance } from "../src/spell/rank";
 import { createChecker } from "../src/spell/checker";
 
@@ -25,6 +25,15 @@ describe("findWords", () => {
   it("skips URLs, emails, numbers, single letters and acronyms", () => {
     expect(words("see https://exmple.com and www.foo.org or me@exmple.com")).toEqual(["see", "and", "or"]);
     expect(words("in 2026 we had 3rd place a b NASA HTML ok")).toEqual(["in", "we", "had", "place", "ok"]);
+  });
+});
+
+describe("sentenceBounds", () => {
+  it("spans the whole sentence, full stop included", () => {
+    const t = "First one. Here is teh typo! And more.";
+    const i = t.indexOf("teh");
+    const b = sentenceBounds(t, i, i + 3);
+    expect(t.slice(b.start, b.end)).toBe("Here is teh typo!");
   });
 });
 

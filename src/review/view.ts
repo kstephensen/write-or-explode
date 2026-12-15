@@ -6,11 +6,14 @@
  *   D             delete the word          A         add to my dictionary
  *   ← ⌫           back (undo)              Esc       close, keeping the fixes so far
  *
+ * Clicking the sentence edits it by hand (Enter saves, Esc cancels). Any other
+ * misspelling inside that sentence counts as settled and is skipped.
+ *
  * After the last word it closes by itself.
  */
 import type { Checker, Typo } from "../spell/checker";
 import { matchCase } from "../spell/rank";
-import { sentenceAround } from "../spell/tokens";
+import { sentenceAround, sentenceBounds } from "../spell/tokens";
 import { addPersonalWord, removePersonalWord } from "../storage";
 import {
   applyDecisions,
@@ -18,11 +21,14 @@ import {
   currentIndex,
   currentItem,
   decide,
+  editableSpan,
   isDone,
+  rewrite,
   startReview,
   tally,
   type Decision,
   type ReviewState,
+  type Rewrite,
   type Tally,
 } from "./model";
 
@@ -34,12 +40,17 @@ export class ReviewView {
   private readonly choices = $("#review-choices");
   private readonly custom = $<HTMLFormElement>("#review-custom");
   private readonly input = $<HTMLInputElement>("#review-input");
+  private readonly heading = $("#review-heading");
+  private readonly sentenceHint = $("#review-sentence-hint");
 
   private text = "";
   private state: ReviewState = startReview([]);
   private suggestions: string[] = [];
   private selected = 0;
-  private editing = false;
+  /** What is being typed into: the word field, the sentence itself, or nothing. */
+  private editing: "word" | "sentence" | false = false;
+  /** The stretch of text the sentence editor is changing. */
+  private span: Rewrite | null = null;
   private restoreFocus: HTMLElement | null = null;
 
   constructor(
@@ -58,6 +69,14 @@ export class ReviewView {
     this.custom.addEventListener("submit", (e) => {
       e.preventDefault();
       this.commit({ kind: "fix", replacement: this.input.value.trim() });
+    });
+    this.heading.addEventListener("click", (e) => {
+      if (this.editing !== "sentence") this.startSentenceEdit(e);
+    });
+    this.heading.addEventListener("keydown", (e) => {
+      if (this.editing !== "sentence" || e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      this.saveSentence();
     });
   }
 
@@ -109,8 +128,8 @@ export class ReviewView {
       case "back": {
         const { state, undone } = back(this.state);
         if (!undone) return;
-        if (undone.kind === "add") {
-          const word = state.items[currentIndex(state)].word;
+        if ("item" in undone && undone.decision.kind === "add") {
+          const word = state.items[undone.item].word;
           removePersonalWord(word);
           this.checker().remove(word);
         }
@@ -135,7 +154,8 @@ export class ReviewView {
   }
 
   private startEditing(word: string): void {
-    this.editing = true;
+    this.stopEditing();
+    this.editing = "word";
     this.custom.hidden = false;
     this.input.value = word;
     this.input.focus();
@@ -144,9 +164,53 @@ export class ReviewView {
 
   private stopEditing(): void {
     if (!this.editing) return;
+    const was = this.editing;
     this.editing = false;
     this.custom.hidden = true;
+    if (was === "sentence") {
+      this.span = null;
+      this.heading.removeAttribute("contenteditable");
+      this.heading.classList.remove("editing");
+      this.sentenceHint.hidden = true;
+      this.renderSentence();
+    }
     this.root.focus({ preventScroll: true });
+  }
+
+  /** Turn the sentence into a text field, with the caret where it was clicked. */
+  private startSentenceEdit(e: MouseEvent): void {
+    const item = currentItem(this.state);
+    if (!item || !this.isOpen) return;
+    const clicked = offsetAt(this.heading, e.clientX, e.clientY);
+    const shown = this.heading.textContent ?? "";
+    this.stopEditing();
+
+    const first = item.occurrences[0];
+    let { start, end } = sentenceBounds(this.text, first.start, first.end);
+    while (start < end && /\s/.test(this.text[start])) start++;
+    while (end > start && /\s/.test(this.text[end - 1])) end--;
+    this.span = editableSpan(this.text, this.state, start, end);
+
+    this.editing = "sentence";
+    this.heading.textContent = this.span.text;
+    this.heading.setAttribute("contenteditable", "plaintext-only");
+    this.heading.classList.add("editing");
+    this.sentenceHint.hidden = false;
+    this.heading.focus({ preventScroll: true });
+    // The shown sentence may be cut short with "…"; only trust the click offset when it isn't.
+    const caret = clicked !== null && shown === this.span.text ? clicked : this.span.text.length;
+    placeCaret(this.heading, caret);
+  }
+
+  private saveSentence(): void {
+    if (this.editing !== "sentence" || !this.span) return;
+    const typed = (this.heading.textContent ?? "").replace(/\s*\n\s*/g, " ").trim();
+    const before = currentIndex(this.state);
+    const span = this.span;
+    // An emptied sentence most likely means a slip; treat it as no change.
+    if (typed) this.state = rewrite(this.state, span, typed);
+    this.stopEditing();
+    this.render(currentIndex(this.state) === before ? "none" : "forward");
   }
 
   // ---------- keys ----------
@@ -159,7 +223,7 @@ export class ReviewView {
         e.stopPropagation();
         this.stopEditing();
       }
-      return; // typing in the fix field; Enter submits the form
+      return; // typing in the fix field or the sentence; Enter saves
     }
     // While a button has focus, let Enter/Space click it.
     const onButton = (e.target as HTMLElement).closest?.("button");
@@ -240,11 +304,7 @@ export class ReviewView {
     $("#review-count").textContent = `${i + 1} of ${total}`;
 
     const item = currentItem(this.state)!;
-    const first = item.occurrences[0];
-    const ctx = sentenceAround(this.text, first.start, first.end);
-    const mark = document.createElement("mark");
-    mark.textContent = ctx.word;
-    $("#review-heading").replaceChildren(ctx.before, mark, ctx.after);
+    this.renderSentence();
     $("#review-step-num").textContent = String(i + 1);
     const n = item.occurrences.length;
     $("#review-repeat").textContent = n > 1 ? `Appears ${n}× — a fix changes all of them.` : "";
@@ -266,12 +326,23 @@ export class ReviewView {
     if (!this.editing) this.root.focus({ preventScroll: true });
   }
 
+  /** The current misspelling in its sentence, marked. */
+  private renderSentence(): void {
+    const item = currentItem(this.state);
+    if (!item) return;
+    const first = item.occurrences[0];
+    const ctx = sentenceAround(this.text, first.start, first.end);
+    const mark = document.createElement("mark");
+    mark.textContent = ctx.word;
+    this.heading.replaceChildren(ctx.before, mark, ctx.after);
+  }
+
   private renderChoices(): void {
     const item = currentItem(this.state);
     if (!this.suggestions.length) {
       const p = document.createElement("p");
       p.className = "review-none";
-      p.textContent = "No suggestions. Press E to type a fix, or Space to keep it.";
+      p.textContent = "No suggestions. Press E to type a fix, click the sentence to edit it, or Space to keep it.";
       this.choices.replaceChildren(p);
       return;
     }
@@ -299,4 +370,43 @@ export class ReviewView {
       }),
     );
   }
+}
+
+/** The text offset inside `el` under the point (x, y), or null. */
+function offsetAt(el: HTMLElement, x: number, y: number): number | null {
+  type CaretDoc = Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+  };
+  const doc = document as CaretDoc;
+  let node: Node | null = null;
+  let offset = 0;
+  const pos = doc.caretPositionFromPoint?.(x, y);
+  if (pos) {
+    node = pos.offsetNode;
+    offset = pos.offset;
+  } else {
+    const r = doc.caretRangeFromPoint?.(x, y);
+    if (r) {
+      node = r.startContainer;
+      offset = r.startOffset;
+    }
+  }
+  if (!node || !el.contains(node)) return null;
+  const range = document.createRange();
+  range.setStart(el, 0);
+  range.setEnd(node, offset);
+  return range.toString().length;
+}
+
+/** Put the caret `offset` characters into `el`'s text. */
+function placeCaret(el: HTMLElement, offset: number): void {
+  const text = el.firstChild;
+  const range = document.createRange();
+  if (text && text.nodeType === Node.TEXT_NODE) range.setStart(text, Math.min(offset, text.textContent!.length));
+  else range.setStart(el, el.childNodes.length);
+  range.collapse(true);
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(range);
 }
