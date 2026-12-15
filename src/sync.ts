@@ -11,7 +11,7 @@
  * or delays writing.
  */
 import { RUN_LIMITS, validateRun, type RunWire } from "../shared/runs";
-import { currentUser, onAccountChange, recheckAccount, type AccountUser } from "./account";
+import { currentUser, onAccountChange, recheckAccount, refreshAccountMenuNote, setAccountMenuNote, type AccountUser } from "./account";
 import { loadHistory, mergeRuns, recordSession, saveHistory, type NewSessionRecord, type SessionRecord } from "./stats";
 import { readJSON, writeJSON } from "./storage";
 
@@ -288,6 +288,8 @@ function instance(): Sync {
 export function initSync(opts: { onChange: () => void }): Sync {
   const s = instance();
   s.onChange(opts.onChange);
+  setAccountMenuNote(() => s.statusText());
+  s.onStatus(refreshAccountMenuNote);
   onAccountChange((u) => s.accountChanged(u));
   window.addEventListener("online", () => {
     if (currentUser()) void s.syncNow();

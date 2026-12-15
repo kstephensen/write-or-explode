@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { accountsAvailable, currentUser, fetchMe, initAccount, onAccountChange, parseUser, recheckAccount, type AccountUser } from "../src/account";
+import { accountsAvailable, currentUser, fetchMe, initAccount, onAccountChange, parseUser, recheckAccount, refreshAccountMenuNote, setAccountMenuNote, type AccountUser } from "../src/account";
 import type { GoogleOAuth2 } from "../src/google";
 
 const loc = (url: string) => {
@@ -217,6 +217,20 @@ describe("the account spot", () => {
     const button = root.querySelector(".account-button")!;
     expect(button.textContent).toBe("AAda"); // initial avatar + first name
     expect(button.getAttribute("title")).toBe("Signed in as ada@example.com");
+  });
+
+  it("shows the sync note in the menu, and updates it while open", async () => {
+    let text: string | null = null;
+    setAccountMenuNote(() => text);
+    await initAccount(root, { fetch: async () => reply(200, { user: ada }), loadGoogle, location: PROD });
+    (root.querySelector(".account-button") as HTMLButtonElement).click();
+    const note = root.querySelector<HTMLElement>(".account-sync")!;
+    expect(note.hidden).toBe(true);
+    text = "Stats synced";
+    refreshAccountMenuNote();
+    expect(note.hidden).toBe(false);
+    expect(note.textContent).toBe("Stats synced");
+    setAccountMenuNote(() => null);
   });
 
   it("recheckAccount shows Sign in again once the session has ended", async () => {

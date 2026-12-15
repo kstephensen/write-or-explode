@@ -125,6 +125,20 @@ function setUser(u: AccountUser | null): void {
 
 let recheck: (() => Promise<void>) | null = null;
 
+let menuNote: (() => string | null) | null = null;
+let refreshNote: (() => void) | null = null;
+
+/** A quiet line under "Signed in as …" in the account menu (stats sync status), or null for none. */
+export function setAccountMenuNote(text: () => string | null): void {
+  menuNote = text;
+  refreshNote?.();
+}
+
+/** Update the menu's note if it's showing, e.g. when sync finishes while the menu is open. */
+export function refreshAccountMenuNote(): void {
+  refreshNote?.();
+}
+
 /**
  * Ask /api/me again and show the answer. Stats sync calls this when the API says the session
  * has ended (401) in the middle of a sync. Does nothing before the account spot is set up.
@@ -257,9 +271,19 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
     const signOutBtn = el("button", { type: "button", className: "cmd", textContent: "Sign out" });
     const deleteBtn = el("button", { type: "button", className: "cmd account-danger", textContent: "Delete account…" });
 
+    const note = el("p", { className: "account-sync" });
+    note.setAttribute("aria-live", "polite");
+    const updateNote = () => {
+      const text = menuNote?.() ?? null;
+      note.textContent = text ?? "";
+      note.hidden = !text;
+    };
+    refreshNote = updateNote;
+
     const showMain = () => {
       status.textContent = "";
-      menu.replaceChildren(el("p", { className: "account-email" }, "Signed in as ", el("strong", { textContent: u.email })), signOutBtn, deleteBtn, status);
+      updateNote();
+      menu.replaceChildren(el("p", { className: "account-email" }, "Signed in as ", el("strong", { textContent: u.email })), note, signOutBtn, deleteBtn, status);
     };
 
     const showConfirm = () => {
