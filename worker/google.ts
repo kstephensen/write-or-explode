@@ -1,9 +1,9 @@
 /**
- * Sign-in with Google's authorization code: the browser gets a one-time code from Google's
- * popup, the Worker exchanges it for tokens, and verifies the ID token it gets back.
+ * Google's OAuth endpoints, from the Worker: exchange a sign-in code for tokens and verify the ID
+ * token, refresh a Drive access token, and revoke a grant.
  */
 import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
-import { GOOGLE_CLIENT_ID } from "../shared/google";
+import { DRIVE_SCOPE, GOOGLE_CLIENT_ID } from "../shared/google";
 
 export const GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 /** Google documents both forms. */
@@ -24,7 +24,9 @@ export interface GoogleProfile {
 
 export type SignInErrorCode = "invalid_token" | "email_unverified" | "google_unavailable";
 
+export const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+export const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 
 export class SignInError extends Error {
   constructor(readonly code: SignInErrorCode) {
@@ -88,43 +90,105 @@ function httpsUrl(value: unknown): string | null {
   }
 }
 
+export interface CodeTokens {
+  idToken: string;
+  /** Only on the first consent with access_type=offline, or with prompt=consent. */
+  refreshToken: string | null;
+  /** The scopes the person actually granted (they can untick Drive). */
+  scopes: string[];
+}
+
+async function postForm(url: string, form: Record<string, string>, fetchFn: typeof fetch): Promise<{ res: Response; body: Record<string, unknown> | null }> {
+  const res = await fetchFn(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(form),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  return { res, body };
+}
+
 /**
- * Exchange the popup's one-time code for Google's tokens, and return the ID token. Only the
- * ID token is used: the access token is dropped, and no refresh token is asked for.
- *
- * In popup mode the code's redirect_uri is the page's origin (Google's code-model guide).
- * Clients set up for popups also accept "postmessage", so that's tried if Google says the
- * origin doesn't match.
+ * Exchange the code Google sent to our callback for tokens. redirect_uri must be the callback
+ * URL the authorization request used, and code_verifier the PKCE verifier behind its challenge.
  */
 export async function exchangeCode(
   code: string,
-  origin: string,
+  redirectUri: string,
+  codeVerifier: string,
   clientSecret: string,
   fetchFn: typeof fetch = fetch,
-): Promise<string> {
-  for (const redirectUri of [origin, "postmessage"]) {
-    let res: Response;
-    try {
-      res = await fetchFn(GOOGLE_TOKEN_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          code,
-          client_id: GOOGLE_CLIENT_ID,
-          client_secret: clientSecret,
-          redirect_uri: redirectUri,
-          grant_type: "authorization_code",
-        }),
-      });
-    } catch {
-      throw new SignInError("google_unavailable");
-    }
-    const body = (await res.json().catch(() => null)) as { id_token?: unknown; error?: unknown } | null;
-    if (res.ok && typeof body?.id_token === "string") return body.id_token;
-    if (body?.error === "redirect_uri_mismatch") continue;
-    // invalid_grant: a used, expired or made-up code. Anything else 4xx: not a code we can use.
-    if (res.status >= 400 && res.status < 500) throw new SignInError("invalid_token");
+): Promise<CodeTokens> {
+  let reply;
+  try {
+    reply = await postForm(
+      GOOGLE_TOKEN_URL,
+      { code, client_id: GOOGLE_CLIENT_ID, client_secret: clientSecret, redirect_uri: redirectUri, code_verifier: codeVerifier, grant_type: "authorization_code" },
+      fetchFn,
+    );
+  } catch {
     throw new SignInError("google_unavailable");
   }
-  throw new SignInError("invalid_token");
+  const { res, body } = reply;
+  if (res.ok && typeof body?.id_token === "string") {
+    return {
+      idToken: body.id_token,
+      refreshToken: typeof body.refresh_token === "string" && body.refresh_token ? body.refresh_token : null,
+      scopes: typeof body.scope === "string" ? body.scope.split(" ").filter(Boolean) : [],
+    };
+  }
+  // invalid_grant: a used, expired or made-up code. Anything else 4xx: not a code we can use.
+  if (res.status >= 400 && res.status < 500) throw new SignInError("invalid_token");
+  throw new SignInError("google_unavailable");
+}
+
+/** "revoked": Google won't refresh with this token again (delete it). "unavailable": try later. */
+export class DriveTokenError extends Error {
+  constructor(readonly code: "revoked" | "unavailable") {
+    super(`drive token ${code}`);
+  }
+}
+
+export interface AccessToken {
+  accessToken: string;
+  expiresIn: number;
+}
+
+/**
+ * A fresh access token from the stored refresh token, limited to drive.file (the browser never
+ * gets more than that). Throws DriveTokenError.
+ */
+export async function refreshAccessToken(refreshToken: string, clientSecret: string, fetchFn: typeof fetch = fetch): Promise<AccessToken> {
+  let reply;
+  try {
+    reply = await postForm(
+      GOOGLE_TOKEN_URL,
+      { refresh_token: refreshToken, client_id: GOOGLE_CLIENT_ID, client_secret: clientSecret, grant_type: "refresh_token", scope: DRIVE_SCOPE },
+      fetchFn,
+    );
+  } catch {
+    throw new DriveTokenError("unavailable");
+  }
+  const { res, body } = reply;
+  if (res.ok && typeof body?.access_token === "string") {
+    const scopes = typeof body.scope === "string" ? body.scope.split(" ") : [DRIVE_SCOPE];
+    // The grant no longer covers Drive: as good as revoked for us.
+    if (!scopes.includes(DRIVE_SCOPE)) throw new DriveTokenError("revoked");
+    const expiresIn = typeof body.expires_in === "number" && body.expires_in > 0 ? body.expires_in : 3599;
+    return { accessToken: body.access_token, expiresIn };
+  }
+  // Revoked, expired (unused for 6 months, or 7 days while the app is in Testing), or the
+  // password changed. Other errors (a bad client secret, admin policy) aren't the token's fault.
+  if (body?.error === "invalid_grant") throw new DriveTokenError("revoked");
+  throw new DriveTokenError("unavailable");
+}
+
+/** Revoke the person's grant to this app with Google. Best effort: never throws. */
+export async function revokeToken(token: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  try {
+    await postForm(GOOGLE_REVOKE_URL, { token }, fetchFn);
+  } catch {
+    // Nothing to do: the token is deleted on our side either way.
+  }
 }

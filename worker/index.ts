@@ -2,10 +2,13 @@
  * The Worker. Static files in dist/ are served by Cloudflare without running this; only /api/*
  * runs it first (assets.run_worker_first in wrangler.jsonc), plus any path with no matching file.
  */
-import { deleteMe, me, signIn, signOut } from "./account";
+import { deleteMe, me, signOut } from "./account";
+import { AUTH_CALLBACK_PATH, AUTH_START_PATH } from "../shared/google";
 import type { Deps, Handler } from "./context";
+import { disconnectDrive, driveToken } from "./drive";
 import { googleKeys } from "./google";
 import { error, guardMutation } from "./http";
+import { authCallback, startAuth } from "./oauth";
 import { getRuns, postRuns } from "./runs";
 
 interface Route {
@@ -16,12 +19,15 @@ interface Route {
 
 /** Add new endpoints here. Every non-GET route gets the CSRF guard; wrap with withUser() to require sign-in. */
 export const routes: Route[] = [
-  { method: "POST", path: "/api/session", handler: signIn },
+  { method: "GET", path: AUTH_START_PATH, handler: startAuth },
+  { method: "GET", path: AUTH_CALLBACK_PATH, handler: authCallback },
   { method: "DELETE", path: "/api/session", handler: signOut },
   { method: "GET", path: "/api/me", handler: me },
   { method: "DELETE", path: "/api/me", handler: deleteMe },
   { method: "GET", path: "/api/runs", handler: getRuns },
   { method: "POST", path: "/api/runs", handler: postRuns },
+  { method: "POST", path: "/api/drive/token", handler: driveToken },
+  { method: "DELETE", path: "/api/drive", handler: disconnectDrive },
 ];
 
 export async function handle(request: Request, env: Env, deps: Deps): Promise<Response> {

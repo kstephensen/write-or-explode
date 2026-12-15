@@ -4,7 +4,8 @@
  */
 import { env } from "cloudflare:test";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload, type JWTVerifyGetKey } from "jose";
-import { GOOGLE_CLIENT_ID } from "../../shared/google";
+import { DRIVE_SCOPE, GOOGLE_CLIENT_ID, SIGN_IN_SCOPES } from "../../shared/google";
+import { GOOGLE_REVOKE_URL, GOOGLE_TOKEN_URL } from "../google";
 import type { Deps } from "../context";
 import { handle } from "../index";
 
@@ -41,23 +42,76 @@ export async function signToken(payload: JWTPayload = claims(), opts: { key?: Cr
     .sign(opts.key ?? pair.privateKey);
 }
 
-/** What the fake token endpoint received, newest last. */
-export const tokenRequests: URLSearchParams[] = [];
+/** Everything the fake Google received, oldest first: the URL and the form it was sent. */
+export const googleRequests: { url: string; form: URLSearchParams }[] = [];
+
+interface IssuedCode {
+  idToken: string;
+  scope: string;
+  refreshToken: string | null;
+  challenge: string | null;
+  redirectUri: string | null;
+}
+const codes = new Map<string, IssuedCode>();
+let codeCount = 0;
+
+/** Set to make the fake /revoke fail. */
+export const fakeGoogleState = { revokeFails: false };
+
+export function resetFakeGoogle(): void {
+  googleRequests.length = 0;
+  codes.clear();
+  fakeGoogleState.revokeFails = false;
+}
 
 /**
- * A stand-in for Google's token endpoint. The "code" the test sends is the signed ID token it
- * wants back, so tests sign in with `{ code: await signToken(...) }`. A few codes act up:
- * "used" is refused like a spent code, "down" is a Google outage.
+ * Make a code the fake token endpoint will accept once, as Google would after the consent screen.
+ * challenge and redirectUri, when given, are checked against code_verifier and redirect_uri.
  */
-export const fakeGoogle: typeof fetch = async (_input, init) => {
+export function issueCode(c: Partial<IssuedCode> & { idToken: string }): string {
+  const code = `code-${++codeCount}`;
+  codes.set(code, { scope: SIGN_IN_SCOPES, refreshToken: `rt-${codeCount}`, challenge: null, redirectUri: null, ...c });
+  return code;
+}
+
+async function sha256url(s: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  return btoa(String.fromCharCode(...d)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/**
+ * A stand-in for Google's token and revoke endpoints.
+ * Codes: from issueCode; "used" is refused like a spent code; "down" is an outage.
+ * Refresh tokens: "rt-revoked…" is refused (invalid_grant), "rt-down…" is an outage,
+ * "rt-nodrive…" comes back without the Drive scope; anything else gets `at:<refresh token>`.
+ */
+export const fakeGoogle: typeof fetch = async (input, init) => {
+  const url = String(input instanceof Request ? input.url : input);
   const form = new URLSearchParams(String(init?.body));
-  tokenRequests.push(form);
-  const code = form.get("code");
+  googleRequests.push({ url, form });
   const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  if (url === GOOGLE_REVOKE_URL) return fakeGoogleState.revokeFails ? reply(503, { error: "unavailable" }) : reply(200, {});
+  if (url !== GOOGLE_TOKEN_URL) return reply(404, { error: "not_found" });
   if (form.get("client_secret") !== "test-secret") return reply(401, { error: "invalid_client" });
-  if (code === "used") return reply(400, { error: "invalid_grant" });
+
+  if (form.get("grant_type") === "refresh_token") {
+    const rt = form.get("refresh_token") ?? "";
+    if (rt.startsWith("rt-revoked")) return reply(400, { error: "invalid_grant" });
+    if (rt.startsWith("rt-down")) return reply(503, { error: "unavailable" });
+    const scope = rt.startsWith("rt-nodrive") ? "openid" : DRIVE_SCOPE;
+    return reply(200, { access_token: `at:${rt}`, expires_in: 3599, scope, token_type: "Bearer" });
+  }
+
+  const code = form.get("code") ?? "";
   if (code === "down") return reply(503, { error: "unavailable" });
-  return reply(200, { access_token: "ignored", id_token: code, token_type: "Bearer", expires_in: 3599 });
+  const issued = codes.get(code);
+  codes.delete(code); // single use
+  if (!issued) return reply(400, { error: "invalid_grant" });
+  if (issued.redirectUri && form.get("redirect_uri") !== issued.redirectUri) return reply(400, { error: "redirect_uri_mismatch" });
+  if (issued.challenge && (await sha256url(form.get("code_verifier") ?? "")) !== issued.challenge) return reply(400, { error: "invalid_grant" });
+  const body: Record<string, unknown> = { access_token: "ignored", id_token: issued.idToken, scope: issued.scope, token_type: "Bearer", expires_in: 3599 };
+  if (issued.refreshToken) body.refresh_token = issued.refreshToken;
+  return reply(200, body);
 };
 
 /** Call the Worker with test keys, a fake Google and a fixed clock. `extra` overrides any of them. */
@@ -74,8 +128,7 @@ interface Opts {
 }
 
 export function req(method: string, url: string, opts: Opts = {}): Request {
-  // The header Google's popup code flow asks for; tests can override it.
-  const headers = new Headers({ "X-Requested-With": "XMLHttpRequest", ...opts.headers });
+  const headers = new Headers(opts.headers);
   const origin = opts.origin === undefined ? new URL(url).origin : opts.origin;
   if (origin !== null) headers.set("Origin", origin);
   if (opts.cookie) headers.set("Cookie", opts.cookie);
@@ -87,18 +140,86 @@ export function req(method: string, url: string, opts: Opts = {}): Request {
   return new Request(url, { method, headers, body });
 }
 
-/** "name=value" from a Set-Cookie header, for sending back. */
-export function cookiePair(res: Response): string {
-  const set = res.headers.get("Set-Cookie");
-  if (!set) throw new Error("no Set-Cookie");
-  return set.split(";")[0];
+/** "name=value" of the cookie the response sets (the session cookie if it sets several), for sending back. */
+export function cookiePair(res: Response, name = /woe_session=/): string {
+  const all = res.headers.getSetCookie();
+  if (all.length === 0) throw new Error("no Set-Cookie");
+  return (all.find((c) => name.test(c)) ?? all[0]).split(";")[0];
 }
 
-/** Sign in as the default test user and return the cookie to send back. */
-export async function signIn(base = PROD, payload = claims(), now = T0): Promise<string> {
-  const res = await call(req("POST", `${base}/api/session`, { body: { code: await signToken(payload) } }), now);
-  if (res.status !== 200) throw new Error(`sign-in failed: ${res.status} ${await res.text()}`);
-  return cookiePair(res);
+/** The Set-Cookie header for one cookie, or undefined. */
+export function setCookie(res: Response, name: RegExp): string | undefined {
+  return res.headers.getSetCookie().find((c) => name.test(c));
+}
+
+/** GET a page the browser navigates to (no Origin, like a link). */
+export function nav(url: string, cookie?: string): Request {
+  return req("GET", url, { origin: null, cookie });
+}
+
+export interface FlowOpts {
+  payload?: JWTPayload;
+  /** What Google says was granted. Default: everything sign-in asks for. */
+  scope?: string;
+  /** null: Google sends no refresh token. Default: a fresh one. */
+  refreshToken?: string | null;
+  now?: number;
+  /** Cookies the browser already has (a session). */
+  cookie?: string;
+  drive?: boolean;
+  returnTo?: string;
+}
+
+/**
+ * The whole full-page sign-in: GET /api/auth/google, "Google" issues a code bound to the PKCE
+ * challenge and redirect_uri from that redirect, then GET the callback with the state cookie.
+ * Follows one bounce back to Google (prompt=consent) the same way. Returns the final response.
+ */
+export async function signInFlow(base = PROD, o: FlowOpts = {}): Promise<{ start: Response; callback: Response; bounced: boolean }> {
+  const now = o.now ?? T0;
+  const q = new URLSearchParams({ return: o.returnTo ?? base });
+  if (o.drive) q.set("drive", "1");
+  const start = await call(nav(`${base}/api/auth/google?${q}`, o.cookie), now);
+  if (start.status !== 302) throw new Error(`start failed: ${start.status} ${await start.text()}`);
+  let location = new URL(start.headers.get("Location")!);
+  let stateCookie = cookiePair(start, /woe_oauth=/);
+  let cookies = o.cookie;
+  const idToken = await signToken(o.payload ?? claims({}, now));
+  let bounced = false;
+  for (;;) {
+    if (location.origin + location.pathname !== GOOGLE_AUTH) throw new Error(`not sent to Google: ${location}`);
+    const p = location.searchParams;
+    const code = issueCode({
+      idToken,
+      scope: o.scope ?? SIGN_IN_SCOPES,
+      // After prompt=consent, Google always sends a refresh token.
+      ...(o.refreshToken === undefined || bounced ? {} : { refreshToken: o.refreshToken }),
+      challenge: p.get("code_challenge"),
+      redirectUri: p.get("redirect_uri"),
+    });
+    const cb = new URL(p.get("redirect_uri")!);
+    cb.search = new URLSearchParams({ code, state: p.get("state")! }).toString();
+    const callback = await call(nav(cb.toString(), [cookies, stateCookie].filter(Boolean).join("; ")), now);
+    const next = callback.headers.get("Location") ?? "";
+    if (callback.status === 302 && next.startsWith(GOOGLE_AUTH) && !bounced) {
+      bounced = true;
+      location = new URL(next);
+      stateCookie = cookiePair(callback, /woe_oauth=/);
+      cookies = cookiePair(callback);
+      continue;
+    }
+    return { start, callback, bounced };
+  }
+}
+
+const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
+
+/** Sign in as the default test user (Drive allowed) and return the session cookie to send back. */
+export async function signIn(base = PROD, payload = claims(), now = T0, o: FlowOpts = {}): Promise<string> {
+  const { callback } = await signInFlow(base, { payload, now, ...o });
+  const location = callback.headers.get("Location") ?? "";
+  if (callback.status !== 302 || location.includes("auth=")) throw new Error(`sign-in failed: ${callback.status} ${location}`);
+  return cookiePair(callback);
 }
 
 export async function count(sql: string, ...binds: unknown[]): Promise<number> {
