@@ -12,7 +12,7 @@ Write or Explode separates drafting from editing, and it only does the drafting.
 
 ## How it works
 
-1. **Setup:** pick a goal (1–180 minutes or 50–5,000 words), a grace period (3–15 s), Hardcore mode, Hide text, and an optional prompt or title. There's also a **Random prompt** button. Your last settings are remembered.
+1. **Start:** type an optional prompt or title (or take a **Random prompt**) and press Enter, or **Start writing**. The settings sit in one line beside the button, such as *15 minutes · 5s grace · hardcore*. Click **Change** to set the goal (1–180 minutes or 50–5,000 words), the grace period (3–15 s), Hardcore mode and Hide text. Your last settings are remembered.
 2. **Write:** a dark, full-screen page. The clock starts with your first keystroke. Press Enter for a new paragraph, and each paragraph gets a small gap after it, like "space after paragraph" in Word or Docs. The line you're typing stays at a steady height on screen.
 3. **Warning:** after 40% of the grace period with no typing, the text fades toward red. Typing again restores it instantly.
 4. **Lose:** when the grace period runs out, the draft blows up in a short 8-bit explosion (skipped if your system asks for reduced motion) and is deleted. It's held only in memory and can't be recovered. You'll see *Gone. Start again.*
@@ -60,7 +60,7 @@ After the last word it goes straight back to the draft and shows what changed.
 
 A misspelling that appears several times is one step, and the fix changes every occurrence with matching capitals (*Teh* → *The*). It runs offline with no AI. It uses [nspell](https://github.com/wooorm/nspell) with the Hunspell en-US dictionary, plus one-edit candidates and a ranking that favours typing slips: swapped letters, a doubled or dropped letter, a neighbouring key, and two words run together (*andthe* → *and the*), and a space typed in the wrong place (*kindo f* → *kind of*, *th e* → *the*). It can't catch typos that are real words, such as *form* for *from*.
 
-**Stats:** session history stays in `localStorage`. The setup screen shows your daily streak and the words kept this week.
+**Stats:** session history stays in `localStorage`. The start page shows your daily streak and the words kept this week.
 
 ## Quick start
 

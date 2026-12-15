@@ -8,7 +8,7 @@ Browsers: ☐ Chrome (current) ☐ Safari (current) ☐ Chromium kiosk on Raspbe
 
 ## 1. Stopping deletes the draft, and typing in time restores the display
 
-- [ ] Press **Start** and wait longer than the grace period without typing. Nothing happens, because the timer starts on the first keystroke.
+- [ ] Press **Start writing** and wait longer than the grace period without typing. Nothing happens, because the timer starts on the first keystroke.
 - [ ] Type a sentence, then stop. After about 40% of the grace period the text and progress bar fade toward red, and a soft red edge appears.
 - [ ] Type again during the fade. The text returns to normal instantly.
 - [ ] Stop again and let the grace period run out. The screen shows **"Gone. Start again."** with the number of words deleted.
@@ -16,6 +16,9 @@ Browsers: ☐ Chrome (current) ☐ Safari (current) ☐ Chromium kiosk on Raspbe
 
 ## 1a. Look and feel
 
+- [ ] The start page shows only the prompt line, **Start writing** and a one-line summary of the settings (for example *15 minutes · 5s grace · hardcore*). **Change** opens the settings; changing one updates the summary; **Esc** or **Done** folds them away.
+- [ ] Type a prompt and press Enter: writing starts. Enter always starts, wherever focus is: on **Change**, **Random prompt** or any setting it never opens the settings or changes anything. (Space still presses a focused button.)
+- [ ] **Change settings** on the Gone screen opens the start page with the settings open.
 - [ ] The setup screen shows the pixel bomb logo with crisp, square pixels (not blurry), and the browser tab shows the bomb favicon.
 - [ ] Losing a draft plays a short pixel explosion from where you stopped, then shows **Gone. Start again.** With "reduce motion" turned on in your system settings, it goes straight to Gone.
 - [ ] The Done screen shows the small defused bomb (green timer) beside **Done.**
@@ -104,4 +107,4 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 
 - [ ] **Random prompt** fills the title with a prompt, and repeated clicks give different prompts.
 - [ ] Settings (goal, grace period, toggles, title) are remembered after a refresh. Out-of-range numbers are clamped.
-- [ ] After a few sessions, the setup screen shows "*N* day streak · *W* words this week". Lost sessions add no words.
+- [ ] After a few sessions, the start page's bottom bar shows "*N* day streak · *W* words this week". Lost sessions add no words.

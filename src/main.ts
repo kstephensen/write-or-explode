@@ -69,8 +69,109 @@ function renderSetup(): void {
   hardcoreInput.checked = settings.hardcore;
   hideTextInput.checked = settings.hideText;
   titleInput.value = settings.title;
+  renderSetupSummary();
   renderStats();
 }
+
+/** The settings in one line, e.g. "15 minutes · 5s grace · hardcore". */
+function renderSetupSummary(): void {
+  const s = settings;
+  const amount = goalAmount(s).toLocaleString();
+  const unit = s.goalType === "minutes" ? (s.minutes === 1 ? "minute" : "minutes") : "words";
+  const parts = [`${amount} ${unit}`, `${s.graceSeconds}s grace`];
+  if (s.hardcore) parts.push("hardcore");
+  if (s.hideText) parts.push("hidden text");
+  $("#setup-summary").textContent = parts.join(" · ");
+}
+
+const adjustBtn = $<HTMLButtonElement>("#btn-adjust");
+const settingsPanel = $("#settings");
+const FOLD_MS = { open: 460, close: 420 }; // match --fold in styles.css
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let scrollAnim = 0;
+
+const settingsOpen = () => settingsPanel.classList.contains("open");
+
+/**
+ * Fold the settings open or shut. The panel animates its height in CSS;
+ * here the page scrolls in step, so opening glides down to show all of it
+ * and closing glides back up to the top.
+ */
+function setSettingsOpen(open: boolean, opts: { animate?: boolean } = {}): void {
+  settingsPanel.classList.toggle("open", open);
+  settingsPanel.inert = !open;
+  adjustBtn.setAttribute("aria-expanded", String(open));
+  adjustBtn.querySelector(".summary-edit")!.textContent = open ? "Done" : "Change";
+  if (opts.animate === false || $("#screen-setup").hidden) return;
+
+  const from = window.scrollY;
+  let to = 0;
+  if (open) {
+    // Where the page needs to be once the panel is fully open: its bottom just above the bottom bar.
+    const body = settingsPanel.querySelector<HTMLElement>(".settings-body")!;
+    const margin = parseFloat(getComputedStyle(body).marginTop) || 0;
+    const bodyBottom = settingsPanel.getBoundingClientRect().top + from + margin + body.offsetHeight + 24;
+    const barTop = $(".setup-bar").getBoundingClientRect().top || window.innerHeight;
+    to = Math.max(from, bodyBottom - barTop); // never scroll up when opening
+  }
+  glideTo(to, open);
+}
+
+/** Scroll the window to `to`, eased to match the panel's fold. Stops if the reader scrolls. */
+function glideTo(to: number, opening: boolean): void {
+  cancelAnimationFrame(scrollAnim);
+  const from = window.scrollY;
+  if (Math.abs(to - from) < 2) return;
+  if (reducedMotion()) {
+    requestAnimationFrame(() => window.scrollTo(0, to));
+    return;
+  }
+  const start = performance.now();
+  // Opening runs a touch behind the CSS curve, so the panel is always there to scroll to.
+  // Closing uses the panel's own ease-in-out, so they move together.
+  const ease = opening
+    ? (t: number) => 1 - Math.pow(1 - t, 3)
+    : (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const duration = opening ? FOLD_MS.open : FOLD_MS.close;
+  const stop = () => cancelAnimationFrame(scrollAnim);
+  window.addEventListener("wheel", stop, { once: true, passive: true });
+  window.addEventListener("touchstart", stop, { once: true, passive: true });
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / duration);
+    window.scrollTo(0, from + (to - from) * ease(t));
+    if (t < 1) scrollAnim = requestAnimationFrame(step);
+  };
+  scrollAnim = requestAnimationFrame(step);
+}
+
+adjustBtn.addEventListener("click", (e) => {
+  const open = !settingsOpen();
+  setSettingsOpen(open);
+  // From the keyboard, carry on into the first setting. (On a phone that would pop the keyboard up.)
+  if (open && e.detail === 0) amountInput.focus({ preventScroll: true });
+});
+
+settingsPanel.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  e.preventDefault();
+  adjustBtn.focus({ preventScroll: true });
+  setSettingsOpen(false);
+});
+
+// On the start page, Enter only ever starts writing: whatever has focus (Change,
+// Random prompt, a setting), it never opens or toggles anything. Capture phase,
+// so a focused button never sees it. Space and clicks still work as usual.
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key !== "Enter" || e.isComposing || e.repeat || $("#screen-setup").hidden) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    form.requestSubmit();
+  },
+  true,
+);
 
 function renderStats(): void {
   const el = $("#stats");
@@ -124,6 +225,7 @@ form.addEventListener("change", (e) => {
   }
   readSetup();
   syncGoalField(settings.goalType); // reflect clamping
+  renderSetupSummary();
 });
 
 graceInput.addEventListener("input", () => {
@@ -132,6 +234,7 @@ graceInput.addEventListener("input", () => {
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
+  setSettingsOpen(false, { animate: false }); // the next visit starts tidy
   startSession(readSetup());
 });
 
@@ -251,6 +354,7 @@ $("#btn-restart").addEventListener("click", () => startSession(settings));
 $("#btn-lost-settings").addEventListener("click", () => {
   renderSetup();
   show("setup");
+  setSettingsOpen(true);
 });
 
 // ---------- Complete ----------

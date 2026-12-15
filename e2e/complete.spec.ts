@@ -83,9 +83,9 @@ test("a completed draft survives a refresh until exported", async ({ page }) => 
   // Once exported and dismissed, it's gone.
   await Promise.all([page.waitForEvent("download"), cmd(page, "download").click()]);
   await cmd(page, "new").click();
-  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
 });
 
 test("a new draft with an unexported one asks first, in the bar", async ({ page }) => {
@@ -99,7 +99,7 @@ test("a new draft with an unexported one asks first, in the bar", async ({ page 
 
   await cmd(page, "new").click();
   await cmd(page, "discard").click();
-  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
 });
 
 test("leaving the page with an unexported draft asks the browser to confirm", async ({ page }) => {
@@ -119,7 +119,7 @@ test("no confirmation once exported", async ({ page }) => {
   await winWordsGoal(page);
   await Promise.all([page.waitForEvent("download"), cmd(page, "download").click()]);
   await cmd(page, "new").click();
-  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
 });
 
 test("an in-progress draft is never persisted", async ({ page }) => {
@@ -129,7 +129,7 @@ test("an in-progress draft is never persisted", async ({ page }) => {
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
   expect(stored).not.toContain("secret");
   await page.reload();
-  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
 });
 
 test("New draft starts from a blank prompt", async ({ page }) => {

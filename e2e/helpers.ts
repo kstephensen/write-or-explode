@@ -32,7 +32,7 @@ export async function open(page: Page, opts: SetupOptions = {}, query = ""): Pro
 }
 
 export async function start(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByRole("button", { name: "Start writing" }).click();
   await page.locator("#editor").waitFor();
 }
 
