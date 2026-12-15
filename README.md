@@ -108,6 +108,11 @@ npm run dev          # in a second terminal: http://localhost:5173 with hot relo
 
 Use `localhost`, not `127.0.0.1`: Google only accepts the origins and redirect URIs registered for this app's client ID (`localhost`, `localhost:5173` and `localhost:8787`, and `/api/auth/google/callback` on the last two). To look at the local data: `npx wrangler d1 execute write-or-explode --local --command "select * from users"`.
 
+**Dev panel** (only under `npm run dev`; production builds leave it out): a small **DEV** pill in the bottom-left corner, to see the end of a run without writing one.
+
+- **Results page** opens the Done page with a sample draft, typos included, for Auto-fix and Review. It's saved like a real finished draft, so it stays across reloads until you export it or start a new draft.
+- **Win now** and **Lose now** end the run you're writing (start typing first). They go through the real paths, explosion included, so they count in your local stats.
+
 Other scripts:
 
 | Command | What it does |

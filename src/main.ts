@@ -13,6 +13,7 @@ import { initAccount } from "./account/account";
 import { initSync } from "./account/sync";
 import { $ } from "./app/dom";
 import { createDoneScreen } from "./done/screen";
+import { installDevPanel } from "./dev/devMode";
 import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./lib/fullscreen";
 import { installIcons } from "./lib/icons";
 import { initEditing } from "./lib/richtext";
@@ -72,6 +73,11 @@ if (new URLSearchParams(location.search).get("fullscreen") === "1") {
 }
 
 // ---------- Boot ----------
+
+// The DEV panel, under `npm run dev` only (see dev/devMode.ts).
+if (import.meta.env.DEV) {
+  installDevPanel({ showDone: (d) => done.show(d, { exported: false }), finish: writing.finish });
+}
 
 installIcons();
 initSync({ onChange: setup.renderStats });
