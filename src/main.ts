@@ -16,12 +16,10 @@ import { createDoneScreen } from "./done/screen";
 import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./lib/fullscreen";
 import { installIcons } from "./lib/icons";
 import { initEditing } from "./lib/richtext";
-import { loadCompletedDraft, migrateLegacyKeys } from "./lib/storage";
+import { loadCompletedDraft } from "./done/draft";
 import { createSetupScreen } from "./setup/screen";
 import { createWritingScreen } from "./writing/screen";
 
-// Before anything reads storage.
-migrateLegacyKeys();
 // Paragraphs in both editors (writing and Done) are <div>s.
 initEditing();
 

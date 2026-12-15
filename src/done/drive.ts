@@ -20,9 +20,10 @@ import {
   saveToDrive,
 } from "../drive/api";
 import { describeGoogleError, DriveAuth, GoogleError, loadGis, pickerKey, pickFolder } from "../drive/auth";
-import { loadCompletedDraft, saveCompletedDraft, type CompletedDraft } from "../lib/storage";
+import { loadCompletedDraft, saveCompletedDraft, type CompletedDraft } from "./draft";
 import { keyLabel, type CommandBar } from "./commandBar";
 import { draftDocName, draftFileContent, mimeFor } from "./export";
+import { SESSION_KEYS } from "../lib/keys";
 
 export type DriveCommand = "drive" | "drive-new" | "drive-folder";
 
@@ -55,8 +56,6 @@ export interface DriveActions {
   /** On the way to Google to connect Drive: the draft is safe in storage, so don't ask "Leave site?". */
   leaving(): boolean;
 }
-
-const DRIVE_RESUME_KEY = "woe.driveResume";
 
 export function createDriveActions(deps: DriveDeps): DriveActions {
   const { el, bar } = deps;
@@ -104,7 +103,7 @@ export function createDriveActions(deps: DriveDeps): DriveActions {
     saveCompletedDraft(d);
     if (loadCompletedDraft()?.text !== d.text) return false;
     try {
-      sessionStorage.setItem(DRIVE_RESUME_KEY, cmd);
+      sessionStorage.setItem(SESSION_KEYS.driveResume, cmd);
     } catch {
       return false;
     }
@@ -120,8 +119,8 @@ export function createDriveActions(deps: DriveDeps): DriveActions {
   function resumeDrive(): void {
     let cmd: string | null = null;
     try {
-      cmd = sessionStorage.getItem(DRIVE_RESUME_KEY);
-      sessionStorage.removeItem(DRIVE_RESUME_KEY);
+      cmd = sessionStorage.getItem(SESSION_KEYS.driveResume);
+      sessionStorage.removeItem(SESSION_KEYS.driveResume);
     } catch {
       // no sessionStorage: nothing to resume
     }

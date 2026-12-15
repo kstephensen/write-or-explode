@@ -191,14 +191,16 @@ src/done/               the Done screen (screen.ts), and its parts:
                           drive.ts      Save to Drive: saving, choosing a folder, connecting Drive
                           commandBar.ts the command bar: shortcuts, typo counts, auto-fix preview
                           export.ts     copy, download, filenames
+                          draft.ts      the finished draft's localStorage safety net
 src/review/             Fix typos: review model (decisions, undo, apply) and keyboard overlay
-src/spell/              tokenizer, typo-aware ranking, nspell checker, lazy dictionary loader
+src/spell/              tokenizer, typo-aware ranking, nspell checker, lazy dictionary loader, personal dictionary
 src/drive/              Google Drive: REST calls, chosen folder, app folder fallback (api.ts); access
                         tokens from the Worker or Google's popup, and the folder Picker (auth.ts)
 src/account/            optional sign-in: the account spot (account.ts) and stats sync (sync.ts)
 src/stats/              history, streak, weekly words (stats.ts); run ids (ids.ts)
-src/lib/                shared helpers: paragraph editor and caret (richtext.ts), text, localStorage
-                        (storage.ts), fullscreen, favicons (icons.ts, inlined so the build stays one file)
+src/lib/                shared helpers: every localStorage/sessionStorage key (keys.ts), safe localStorage
+                        reads and writes (storage.ts), paragraph editor and caret (richtext.ts), text,
+                        fullscreen, favicons (icons.ts, inlined so the build stays one file)
 src/assets/             logo (96×96, shown at 2×), defused bomb, favicons
 shared/google.ts        Google client ID and sign-in origins (used by the app and the Worker)
 shared/runs.ts          the synced run format, its limits and validation (used by the app and the Worker)

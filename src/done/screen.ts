@@ -5,12 +5,14 @@
  */
 import { $, show } from "../app/dom";
 import { caretToEnd, plainTextBehaviour, readText, renderText, typewriter } from "../lib/richtext";
-import { clearCompletedDraft, readJSON, saveCompletedDraft, writeJSON, type CompletedDraft } from "../lib/storage";
+import { readJSON, writeJSON } from "../lib/storage";
+import { clearCompletedDraft, saveCompletedDraft, type CompletedDraft } from "./draft";
 import { formatDuration } from "../lib/text";
 import { CommandBar, isMod, type Command } from "./commandBar";
 import { createDriveActions } from "./drive";
 import { copyText, downloadText, draftFileContent, draftFilename, type DownloadFormat } from "./export";
 import { createTypos } from "./typos";
+import { KEYS } from "../lib/keys";
 
 export interface DoneScreenDeps {
   /** The draft was let go: show the start page for a new one. */
@@ -25,8 +27,6 @@ export interface DoneScreen {
   /** The account spot has settled on who's signed in. */
   accountSettled(): void;
 }
-
-const FORMAT_KEY = "woe.downloadFormat";
 
 export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
   const finalEl = $("#final");
@@ -115,7 +115,7 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
     (key, included) => typos.toggleFix(key, included),
     (key) => typos.peek(key),
   );
-  let format: DownloadFormat = readJSON<DownloadFormat>(FORMAT_KEY, "md") === "txt" ? "txt" : "md";
+  let format: DownloadFormat = readJSON<DownloadFormat>(KEYS.downloadFormat, "md") === "txt" ? "txt" : "md";
   bar.setFormat(format);
 
   // Creates the Fix typos review, whose keyboard handler must come before this screen's (below).
@@ -190,7 +190,7 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
         return download();
       case "format":
         format = format === "md" ? "txt" : "md";
-        writeJSON(FORMAT_KEY, format);
+        writeJSON(KEYS.downloadFormat, format);
         bar.setFormat(format);
         return;
       case "new":

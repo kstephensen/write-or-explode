@@ -8,7 +8,7 @@
 import { recordRun } from "../account/sync";
 import { $, show } from "../app/dom";
 import { caretRect } from "../lib/richtext";
-import type { CompletedDraft } from "../lib/storage";
+import type { CompletedDraft } from "../done/draft";
 import { goalAmount, type Settings } from "../setup/settings";
 import { Editor } from "./editor";
 import { explode } from "./explosion";

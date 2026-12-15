@@ -6,6 +6,7 @@
  * google.ts), and fetch and storage are passed in, so this is easy to test.
  */
 import { readJSON, remove, writeJSON } from "../lib/storage";
+import { KEYS } from "../lib/keys";
 
 export { DRIVE_SCOPE } from "../../shared/google";
 /** OAuth web client ID. Public: it's sent to Google in the browser anyway. */
@@ -18,8 +19,6 @@ const FOLDER_MIME = "application/vnd.google-apps.folder";
 export const GOOGLE_DOC_MIME = "application/vnd.google-apps.document";
 const API = "https://www.googleapis.com/drive/v3";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
-const CHOSEN_KEY = "woe.driveFolder";
-const APP_FOLDER_KEY = "woe.driveAppFolder";
 /** Marks the folder this app made, so it's found again even if renamed or moved. */
 const APP_PROPERTY = { key: "woe", value: "drafts" };
 const RATE_LIMIT_REASONS = new Set(["rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded"]);
@@ -69,17 +68,17 @@ export function describeError(status: number | undefined, saveKeys = "⌘⇧S"):
 // ---------- The chosen folder ----------
 
 export function loadChosenFolder(storage?: Storage): DriveFolder | null {
-  const f = readJSON<unknown>(CHOSEN_KEY, null, storage) as Partial<DriveFolder> | null;
+  const f = readJSON<unknown>(KEYS.driveFolder, null, storage) as Partial<DriveFolder> | null;
   if (!f || typeof f !== "object" || typeof f.id !== "string" || !f.id) return null;
   return { id: f.id, name: typeof f.name === "string" && f.name ? f.name : "your folder" };
 }
 
 export function saveChosenFolder(f: DriveFolder, storage?: Storage): void {
-  writeJSON(CHOSEN_KEY, { id: f.id, name: f.name }, storage);
+  writeJSON(KEYS.driveFolder, { id: f.id, name: f.name }, storage);
 }
 
 export function clearChosenFolder(storage?: Storage): void {
-  remove(CHOSEN_KEY, storage);
+  remove(KEYS.driveFolder, storage);
 }
 
 // ---------- REST ----------
@@ -153,13 +152,13 @@ export function uploadFile(token: string, file: DraftUpload, parentId: string, f
 
 /** The app's own folder, if it's been made: for linking to it before a save. */
 export function loadAppFolderId(storage?: Storage): string | null {
-  const cached = readJSON<{ id?: unknown } | null>(APP_FOLDER_KEY, null, storage);
+  const cached = readJSON<{ id?: unknown } | null>(KEYS.driveAppFolder, null, storage);
   return cached && typeof cached.id === "string" && cached.id ? cached.id : null;
 }
 
 /** Find or create the app's own "Write or Explode" folder, and remember its ID. */
 export async function ensureAppFolder(token: string, fetchFn: FetchFn = fetch, storage?: Storage): Promise<string> {
-  const cached = readJSON<{ id?: unknown } | null>(APP_FOLDER_KEY, null, storage);
+  const cached = readJSON<{ id?: unknown } | null>(KEYS.driveAppFolder, null, storage);
   if (cached && typeof cached.id === "string") {
     try {
       const f = await api<{ id: string; trashed?: boolean }>(
@@ -171,7 +170,7 @@ export async function ensureAppFolder(token: string, fetchFn: FetchFn = fetch, s
     } catch (e) {
       if (!folderRefused(e)) throw e;
     }
-    remove(APP_FOLDER_KEY, storage);
+    remove(KEYS.driveAppFolder, storage);
   }
 
   // With drive.file the search only sees what this app made.
@@ -196,7 +195,7 @@ export async function ensureAppFolder(token: string, fetchFn: FetchFn = fetch, s
     });
     id = created.id;
   }
-  writeJSON(APP_FOLDER_KEY, { id }, storage);
+  writeJSON(KEYS.driveAppFolder, { id }, storage);
   return id;
 }
 
