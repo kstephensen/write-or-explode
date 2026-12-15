@@ -45,6 +45,18 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 - [ ] The progress bar fills during the session, and the status line (words · time · goal) is hidden while typing and shows when you move the mouse.
 - [ ] **Hide text** on: only the current line (at most about 80 characters) is visible while writing. On Done the **full** text is there.
 
+## 3b. Fix typos
+
+- [ ] Finish a draft with a few typos, such as *teh*, *Teh*, *brwon* and *andthe*. The header button reads **Fix typos · N** shortly after Done appears.
+- [ ] Press ⌥S (Alt+S). The review opens on the first typo, shown in its sentence, and "1 of N" is shown.
+- [ ] The likely fix is option 1 (*the*, *brown*, *and the*). **Enter** accepts it and the next typo slides in.
+- [ ] **←** goes back and undoes. **2**/**3** pick other suggestions. **E** lets you type a fix and **Enter** saves it.
+- [ ] **Space** keeps a word. **A** adds it to the dictionary, and after a refresh it's no longer flagged.
+- [ ] *Teh* and *teh* are one step, and both are fixed with matching capitals.
+- [ ] The end card shows the tally, and **Enter** returns to the draft with the fixes applied. The word count and the button update.
+- [ ] **Esc** midway keeps the fixes made so far.
+- [ ] It works in the built `dist/index.html` opened from disk, and on the Pi.
+
 ## 4. Copy puts the exact draft on the clipboard
 
 - [ ] Click **Copy to clipboard**. It shows "Copied."

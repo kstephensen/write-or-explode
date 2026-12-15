@@ -7,7 +7,9 @@ import { IdleTimer } from "./idleTimer";
 import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./fullscreen";
 import { ProgressView } from "./progress";
 import prompts from "./prompts.json";
+import { ReviewView } from "./review/view";
 import { Session } from "./session";
+import type { Checker } from "./spell/checker";
 import { currentStreak, loadHistory, recordSession, wordsThisWeek } from "./stats";
 import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, saveCompletedDraft, type CompletedDraft } from "./storage";
 import { formatDuration, wordCount } from "./text";
@@ -292,6 +294,11 @@ function showComplete(d: CompletedDraft, opts: { exported: boolean; focusEnd?: b
   renderSummary();
   setMessage("");
   show("complete");
+  if (checker) countTypos();
+  else {
+    setTyposButton("Checking spelling…", false);
+    loadSpell().then(countTypos, () => setTyposButton("Spellcheck unavailable", false));
+  }
   if (driveAvailable()) loadGis().catch(() => {}); // warm up so the consent popup opens on click
   if (opts.focusEnd) {
     // Editing is unlocked: let the writer finish the sentence they were on.
@@ -321,14 +328,86 @@ function markExported(): void {
   clearCompletedDraft();
 }
 
-finalEl.addEventListener("input", () => {
+/** The draft's text changed (typing or fixes): save it and mark it unexported. */
+function updateDraftText(text: string): void {
   if (!draft) return;
-  draft = { ...draft, text: finalText() };
+  draft = { ...draft, text };
   // New edits after an export are unexported again.
   exported = false;
   saveCompletedDraft(draft);
-  finalScroll.after();
   renderSummary();
+  scheduleTypoCount();
+}
+
+finalEl.addEventListener("input", () => {
+  updateDraftText(finalText());
+  finalScroll.after();
+});
+
+// ---------- Fix typos ----------
+
+const btnTypos = $<HTMLButtonElement>("#btn-typos");
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+$("#btn-typos-key").textContent = isMac ? "⌥S" : "Alt+S";
+let checker: Checker | null = null;
+let checkerLoading: Promise<Checker> | null = null;
+
+/** Load the dictionary (once), off the critical path of showing the Done screen. */
+function loadSpell(): Promise<Checker> {
+  checkerLoading ??= new Promise<void>((r) => setTimeout(r, 30))
+    .then(() => import("./spell/load"))
+    .then((m) => (checker = m.loadChecker()));
+  return checkerLoading;
+}
+
+function setTyposButton(label: string, enabled: boolean): void {
+  $("#btn-typos-label").textContent = label;
+  btnTypos.disabled = !enabled;
+}
+
+function countTypos(): void {
+  if (!checker || !draft) return;
+  const n = checker.findTypos(finalText()).length;
+  setTyposButton(n === 0 ? "No typos" : `Fix typos · ${n}`, n > 0);
+}
+
+let typoCountTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleTypoCount(): void {
+  clearTimeout(typoCountTimer);
+  typoCountTimer = setTimeout(countTypos, 400);
+}
+
+const review = new ReviewView(
+  () => checker!,
+  (text) => {
+    if (text !== finalText()) {
+      renderText(finalEl, text);
+      updateDraftText(text);
+    }
+    countTypos();
+  },
+  $("#screen-complete"),
+);
+
+async function openReview(): Promise<void> {
+  if (!draft || review.isOpen) return;
+  const c = await loadSpell();
+  const typos = c.findTypos(finalText());
+  if (typos.length === 0) {
+    countTypos();
+    setMessage("No typos found.", "ok");
+    return;
+  }
+  setMessage("");
+  review.open(finalText(), typos);
+}
+
+btnTypos.addEventListener("click", () => void openReview());
+document.addEventListener("keydown", (e) => {
+  if (!e.altKey || e.metaKey || e.ctrlKey || e.code !== "KeyS") return;
+  if ($("#screen-complete").hidden || review.isOpen) return;
+  e.preventDefault(); // ⌥S would otherwise type "ß" on a Mac
+  void openReview();
 });
 
 $("#btn-copy").addEventListener("click", async () => {
@@ -433,7 +512,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "f" && e.key !== "F") return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const t = e.target as HTMLElement;
-  if (t.closest("input, textarea, [contenteditable]")) return;
+  if (t.closest("input, textarea, [contenteditable]") || review.isOpen) return;
   if (!$("#screen-writing").hidden) return;
   e.preventDefault();
   void toggleFullscreen();

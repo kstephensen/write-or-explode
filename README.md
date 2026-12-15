@@ -15,7 +15,8 @@ Write or Explode separates drafting from editing, and it only does the drafting.
 2. **Write:** a dark, full-screen page. The clock starts with your first keystroke. Press Enter for a new paragraph, and each paragraph gets a small gap after it, like "space after paragraph" in Word or Docs. The line you're typing stays at a steady height on screen.
 3. **Warning:** after 40% of the grace period with no typing, the text fades toward red. Typing again restores it instantly.
 4. **Lose:** when the grace period runs out, the draft is deleted. It's held only in memory and can't be recovered. You'll see *Gone. Start again.*
-5. **Win:** at the goal the timer stops, editing unlocks and you can export:
+5. **Win:** at the goal the timer stops, editing unlocks, and you can fix typos and export:
+   - **Fix typos** (⌥S / Alt+S): a keyboard-first review, one misspelling at a time (see below)
    - **Copy to clipboard**: the exact draft as plain text
    - **Download**: `YYYY-MM-DD-<title-slug or "draft">.md` (title as an H1), or `.txt`. Paragraphs are separated by a blank line.
    - **Save to Google Drive**: a new, editable Google Doc in a `Write or Explode Drafts` folder, with an *Open in Google Docs* link
@@ -33,6 +34,20 @@ Write or Explode separates drafting from editing, and it only does the drafting.
 As a backstop, the text must always start with the last accepted text, so even a non-cancelable IME edit gets reverted.
 
 **Safety net:** a draft in progress is never saved anywhere, because the risk of losing it is the point. A *completed* draft is saved to `localStorage` until you export or dismiss it, so a refresh or an accidental close doesn't lose it.
+
+**Fixing typos:** with no backspace, typos pile up. *Fix typos* walks through them one at a time, each shown in its sentence with up to three suggestions:
+
+| Key | Action |
+|---|---|
+| `Enter` or `1`–`3` | accept the highlighted or numbered suggestion |
+| `↑` `↓` `Tab` | move the highlight |
+| `E` | type your own fix |
+| `Space` or `→` | keep the word as written |
+| `A` | add the word to your dictionary (kept in `localStorage` for future drafts) |
+| `←` or `Backspace` | go back and undo the last decision |
+| `Esc` | close, keeping the fixes made so far |
+
+A misspelling that appears several times is one step, and the fix changes every occurrence with matching capitals (*Teh* → *The*). It runs offline with no AI. It uses [nspell](https://github.com/wooorm/nspell) with the Hunspell en-US dictionary, plus one-edit candidates and a ranking that favours typing slips: swapped letters, a doubled or dropped letter, a neighbouring key, and two words run together (*andthe* → *and the*). It can't catch typos that are real words, such as *form* for *from*.
 
 **Stats:** session history stays in `localStorage`. The setup screen shows your daily streak and the words kept this week.
 
@@ -124,7 +139,7 @@ Drive saving on the Pi works the same way. `http://localhost:5173` must be an au
 ## Project layout
 
 ```
-index.html            all four screens: setup, writing, lost, complete
+index.html            all four screens (setup, writing, lost, complete) and the Fix typos overlay
 src/main.ts           wiring and screen flow
 src/session.ts        session state: ready → writing → lost | won
 src/idleTimer.ts      100 ms idle polling, warning level, timeout
@@ -134,7 +149,9 @@ src/richtext.ts       paragraph editor (contenteditable ↔ plain text), caret, 
 src/progress.ts       progress bar and status line
 src/export.ts         copy, download, filenames
 src/drive.ts          Google Identity Services and Drive REST v3
-src/storage.ts        localStorage helpers and the completed-draft safety net
+src/spell/            tokenizer, typo-aware ranking, nspell checker, lazy dictionary loader
+src/review/           Fix typos: review model (decisions, undo, apply) and keyboard overlay
+src/storage.ts        localStorage helpers, completed-draft safety net, personal dictionary
 src/stats.ts          history, streak, weekly words
 src/settings.ts       defaults, limits, persistence
 src/prompts.json      essay prompts

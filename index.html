@@ -106,6 +106,9 @@
         <header class="complete-head">
           <h2 class="done">Done.</h2>
           <p id="complete-summary" class="complete-summary"></p>
+          <button id="btn-typos" type="button" class="btn btn-typos" disabled>
+            <span id="btn-typos-label">Checking spelling…</span> <kbd id="btn-typos-key" class="key">⌥S</kbd>
+          </button>
         </header>
 
         <div class="export-bar">
@@ -131,6 +134,42 @@
           spellcheck="true"
           translate="no"
         ></div>
+      </div>
+    </section>
+
+    <section id="review" class="review" role="dialog" aria-modal="true" aria-labelledby="review-heading" tabindex="-1" hidden>
+      <div class="review-progress"><div id="review-fill" class="review-fill"></div></div>
+      <header class="review-top">
+        <span id="review-count" class="review-count" aria-live="polite"></span>
+        <button id="review-close" type="button" class="btn btn-quiet">Close <kbd class="key">Esc</kbd></button>
+      </header>
+
+      <div id="review-card" class="review-card">
+        <p class="review-step"><span id="review-step-num"></span> <span aria-hidden="true">→</span> Fix this word?</p>
+        <h2 id="review-heading" class="review-sentence"></h2>
+        <p id="review-repeat" class="review-repeat"></p>
+        <div id="review-choices" class="review-choices" role="listbox" aria-label="Suggestions"></div>
+        <form id="review-custom" class="review-custom" hidden>
+          <input id="review-input" class="review-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your fix" />
+          <span class="review-hint">press <kbd class="key">Enter ↵</kbd> to save · <kbd class="key">Esc</kbd> to cancel</span>
+        </form>
+        <div class="review-actions">
+          <button type="button" class="btn btn-quiet" data-action="edit"><kbd class="key">E</kbd> Type my own</button>
+          <button type="button" class="btn btn-quiet" data-action="keep"><kbd class="key">Space</kbd> Keep as is</button>
+          <button type="button" class="btn btn-quiet" data-action="add"><kbd class="key">A</kbd> Add to dictionary</button>
+          <button type="button" class="btn btn-quiet" data-action="back"><kbd class="key">←</kbd> Back</button>
+        </div>
+      </div>
+
+      <div id="review-end" class="review-card review-end" hidden>
+        <h2 class="review-sentence">All clean.</h2>
+        <p id="review-tally" class="review-repeat"></p>
+        <div class="review-choices">
+          <button id="review-finish" type="button" class="choice selected">Back to draft <kbd class="key">Enter ↵</kbd></button>
+        </div>
+        <div class="review-actions">
+          <button type="button" class="btn btn-quiet" data-action="back"><kbd class="key">←</kbd> Back</button>
+        </div>
       </div>
     </section>
 
