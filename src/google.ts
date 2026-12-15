@@ -48,13 +48,26 @@ interface PickerBuilder {
   build(): { setVisible(on: boolean): void; dispose?(): void };
 }
 
-interface GoogleOAuth2 {
+export interface CodeResponse {
+  code?: string;
+  error?: string;
+}
+
+/** The parts of google.accounts.oauth2 used here: Drive's token client and sign-in's code client. */
+export interface GoogleOAuth2 {
   initTokenClient(config: {
     client_id: string;
     scope: string;
     callback: (resp: TokenResponse) => void;
     error_callback?: (err: { type: string; message?: string }) => void;
   }): TokenClient;
+  initCodeClient(config: {
+    client_id: string;
+    scope: string;
+    ux_mode: "popup";
+    callback: (resp: CodeResponse) => void;
+    error_callback?: (err: { type: string; message?: string }) => void;
+  }): { requestCode(): void };
   hasGrantedAllScopes(resp: TokenResponse, ...scopes: string[]): boolean;
 }
 
@@ -67,16 +80,8 @@ interface GooglePicker {
 }
 
 declare global {
-  /** Google's `window.google`. Each module adds the parts it uses (see gis.ts). */
-  interface GoogleGlobal {
-    accounts?: GoogleAccounts;
-    picker?: GooglePicker;
-  }
-  interface GoogleAccounts {
-    oauth2?: GoogleOAuth2;
-  }
   interface Window {
-    google?: GoogleGlobal;
+    google?: { accounts?: { oauth2?: GoogleOAuth2 }; picker?: GooglePicker };
     gapi?: { load(name: string, config: { callback: () => void; onerror?: () => void }): void };
   }
 }
@@ -92,8 +97,8 @@ const loading = new Map<string, { tag: HTMLScriptElement; done: Promise<void> }>
 export function loadScript(src: string): Promise<void> {
   const known = loading.get(src);
   if (known?.tag.isConnected) return known.done;
-  // Another module (the sign-in button in gis.ts) may be loading it already. Callers check
-  // for the loaded API before calling this, so a tag found here hasn't finished loading.
+  // A tag we didn't add (another copy of the app's code, a test) may be loading it already.
+  // Callers check for the loaded API before calling this, so a tag found here hasn't finished.
   const other = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
   if (other) {
     const done = new Promise<void>((resolve, reject) => {
@@ -130,6 +135,14 @@ export function loadScript(src: string): Promise<void> {
 export function loadGis(): Promise<void> {
   if (window.google?.accounts?.oauth2) return Promise.resolve();
   return loadScript(GIS_SRC);
+}
+
+/** Google's OAuth library, loaded if needed. Rejects with GoogleError("load"). */
+export async function loadOAuth2(): Promise<GoogleOAuth2> {
+  await loadGis();
+  const oauth2 = window.google?.accounts?.oauth2;
+  if (!oauth2) throw new GoogleError("load");
+  return oauth2;
 }
 
 // ---------- Errors ----------

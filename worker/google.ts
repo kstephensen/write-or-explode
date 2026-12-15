@@ -1,4 +1,7 @@
-/** Verifies the ID token from the "Sign in with Google" button. */
+/**
+ * Sign-in with Google's authorization code: the browser gets a one-time code from Google's
+ * popup, the Worker exchanges it for tokens, and verifies the ID token it gets back.
+ */
 import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { GOOGLE_CLIENT_ID } from "../shared/google";
 
@@ -20,6 +23,8 @@ export interface GoogleProfile {
 }
 
 export type SignInErrorCode = "invalid_token" | "email_unverified" | "google_unavailable";
+
+export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 export class SignInError extends Error {
   constructor(readonly code: SignInErrorCode) {
@@ -81,4 +86,45 @@ function httpsUrl(value: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Exchange the popup's one-time code for Google's tokens, and return the ID token. Only the
+ * ID token is used: the access token is dropped, and no refresh token is asked for.
+ *
+ * In popup mode the code's redirect_uri is the page's origin (Google's code-model guide).
+ * Clients set up for popups also accept "postmessage", so that's tried if Google says the
+ * origin doesn't match.
+ */
+export async function exchangeCode(
+  code: string,
+  origin: string,
+  clientSecret: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<string> {
+  for (const redirectUri of [origin, "postmessage"]) {
+    let res: Response;
+    try {
+      res = await fetchFn(GOOGLE_TOKEN_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code,
+          client_id: GOOGLE_CLIENT_ID,
+          client_secret: clientSecret,
+          redirect_uri: redirectUri,
+          grant_type: "authorization_code",
+        }),
+      });
+    } catch {
+      throw new SignInError("google_unavailable");
+    }
+    const body = (await res.json().catch(() => null)) as { id_token?: unknown; error?: unknown } | null;
+    if (res.ok && typeof body?.id_token === "string") return body.id_token;
+    if (body?.error === "redirect_uri_mismatch") continue;
+    // invalid_grant: a used, expired or made-up code. Anything else 4xx: not a code we can use.
+    if (res.status >= 400 && res.status < 500) throw new SignInError("invalid_token");
+    throw new SignInError("google_unavailable");
+  }
+  throw new SignInError("invalid_token");
 }

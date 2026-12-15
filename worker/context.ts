@@ -1,8 +1,9 @@
 import type { JWTVerifyGetKey } from "jose";
 
-/** Things tests swap out: Google's keys and the clock. */
+/** Things tests swap out: Google's keys, calls to Google's token endpoint, and the clock. */
 export interface Deps {
   getKey: JWTVerifyGetKey;
+  googleFetch?: typeof fetch;
   now?: () => number;
 }
 

@@ -12,12 +12,12 @@ import {
   withUser,
 } from "./auth";
 import type { Handler } from "./context";
-import { SignInError, verifyGoogleIdToken, type SignInErrorCode } from "./google";
+import { exchangeCode, SignInError, verifyGoogleIdToken, type SignInErrorCode } from "./google";
 import { error, json, noContent, readJson } from "./http";
 import { deleteUser, toPublicUser, upsertUser } from "./users";
 
-/** An ID token is ~1–2 KB. */
-const MAX_BODY_BYTES = 16 * 1024;
+/** A code is ~100 bytes. */
+const MAX_BODY_BYTES = 4 * 1024;
 
 const SIGN_IN_STATUS: Record<SignInErrorCode, number> = {
   invalid_token: 401,
@@ -25,19 +25,28 @@ const SIGN_IN_STATUS: Record<SignInErrorCode, number> = {
   google_unavailable: 502,
 };
 
-/** POST /api/session { credential }: verify Google's ID token, upsert the user, start a session. */
-export const signIn: Handler = async ({ request, url, db, deps, now }) => {
+/**
+ * POST /api/session { code }: exchange the code from Google's sign-in popup, verify the ID
+ * token that comes back, upsert the user and start a session.
+ */
+export const signIn: Handler = async ({ request, url, env, db, deps, now }) => {
   const mode = cookieMode(url);
   if (!mode) return error(403, "insecure");
+  const secret = env.GOOGLE_CLIENT_SECRET;
+  if (!secret) return error(503, "not_configured");
+  // Google's code-model guide: in popup mode, require this header (on top of guardMutation).
+  if (request.headers.get("X-Requested-With") !== "XMLHttpRequest") return error(403, "bad_origin");
 
   const body = await readJson(request, MAX_BODY_BYTES);
   if (body instanceof Response) return body;
-  const credential = (body.value as { credential?: unknown } | null)?.credential;
-  if (typeof credential !== "string" || credential.length === 0) return error(400, "bad_request");
+  const code = (body.value as { code?: unknown } | null)?.code;
+  if (typeof code !== "string" || code.length === 0 || code.length > 1024) return error(400, "bad_request");
 
   let profile;
   try {
-    profile = await verifyGoogleIdToken(credential, deps.getKey, new Date(now));
+    // guardMutation has checked Origin: it's the page that opened the popup.
+    const idToken = await exchangeCode(code, request.headers.get("Origin")!, secret, deps.googleFetch);
+    profile = await verifyGoogleIdToken(idToken, deps.getKey, new Date(now));
   } catch (e) {
     if (e instanceof SignInError) return error(SIGN_IN_STATUS[e.code], e.code);
     throw e;

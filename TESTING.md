@@ -131,10 +131,11 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 
 ## 9. Accounts (optional sign-in)
 
-**Setup:** `npm run dev:api` (builds, sets up the local database, serves http://localhost:8787). For hot reload, also run `npm run dev` and use http://localhost:5173. Use `localhost`, not `127.0.0.1`.
+**Setup:** put the Google client secret in `.dev.vars` (see `.dev.vars.example`), then `npm run dev:api` (builds, sets up the local database, serves http://localhost:8787). For hot reload, also run `npm run dev` and use http://localhost:5173. Use `localhost`, not `127.0.0.1`.
 
-- [ ] Open http://localhost:8787. The start page's bottom bar shows **Sign in with Google**, just left of Full screen.
-- [ ] Sign in. Your avatar and first name replace the button. Refresh: still signed in.
+- [ ] Open http://localhost:8787. The start page's bottom bar shows a plain **Sign in**, styled like Full screen next to it. DevTools → Network shows nothing from Google until you hover or tab to it.
+- [ ] Click **Sign in**. Google's account picker opens in a popup and asks only for your name, email and picture. Choose an account: your avatar and first name replace the button. Refresh: still signed in.
+- [ ] Close Google's popup without choosing: just the **Sign in** button again, no message.
 - [ ] The same works at http://localhost:5173 with `npm run dev` running alongside.
 - [ ] Click your name. The menu says *Signed in as* your email. **Esc** or a click outside closes it.
 - [ ] **Sign out**: the button comes back. Refresh: still signed out.

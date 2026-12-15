@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { accountsAvailable, currentUser, fetchMe, initAccount, onAccountChange, parseUser, type AccountUser } from "../src/account";
-import type { GisId } from "../src/gis";
+import type { GoogleOAuth2 } from "../src/google";
 
 const loc = (url: string) => {
   const u = new URL(url);
@@ -75,89 +75,140 @@ describe("fetchMe", () => {
 describe("the account spot", () => {
   const PROD = loc("https://writeorexplode.com/");
   let root: HTMLElement;
-  let gisConfig: Parameters<GisId["initialize"]>[0] | null;
-  const gis: GisId = {
-    initialize: (cfg) => {
-      gisConfig = cfg;
+  type CodeConfig = Parameters<GoogleOAuth2["initCodeClient"]>[0];
+  let codeConfig: CodeConfig | null;
+  /** What Google's popup "does" when requestCode is called. */
+  let popup: (cfg: CodeConfig) => void;
+  const google = {
+    initCodeClient: (cfg: CodeConfig) => {
+      codeConfig = cfg;
+      return { requestCode: () => popup(cfg) };
     },
-    renderButton: (parent) => {
-      const b = document.createElement("button");
-      b.textContent = "Sign in with Google";
-      b.addEventListener("click", () => gisConfig!.callback({ credential: "stub.jwt" }));
-      parent.append(b);
-    },
-  };
+  } as unknown as GoogleOAuth2;
+  const loadGoogle = vi.fn(async () => google);
 
   beforeEach(() => {
     document.body.innerHTML = '<div id="account"></div>';
     root = document.getElementById("account")!;
-    gisConfig = null;
+    codeConfig = null;
+    popup = (cfg) => cfg.callback({ code: "one-time-code" });
+    loadGoogle.mockClear();
   });
 
   const settle = () => new Promise((r) => setTimeout(r, 0));
-
-  it("stays hidden, fetching nothing, where sign-in can't work", async () => {
-    const f = vi.fn();
-    const load = vi.fn();
-    await initAccount(root, { fetch: f, loadGis: load, location: loc("file:///dist/index.html"), dev: false });
-    expect(root.hidden).toBe(true);
-    expect(f).not.toHaveBeenCalled();
-    expect(load).not.toHaveBeenCalled();
-  });
-
-  it("stays hidden, without loading Google, when the API isn't there", async () => {
-    const load = vi.fn();
-    await initAccount(root, { fetch: async () => reply(404, "Not found", "text/plain"), loadGis: load, location: PROD });
-    expect(root.hidden).toBe(true);
-    expect(load).not.toHaveBeenCalled();
-  });
-
-  it("stays hidden when Google's library won't load", async () => {
-    await initAccount(root, { fetch: async () => reply(401, { error: "signed_out" }), loadGis: () => Promise.reject(new Error("offline")), location: PROD });
-    expect(root.hidden).toBe(true);
-  });
-
-  it("shows Google's button when signed out, and signs in with its credential", async () => {
+  const signInButton = () => root.querySelector<HTMLButtonElement>(".account-signin")!;
+  const signedOutApi = (session: () => Response) => {
     const calls: [string, RequestInit | undefined][] = [];
     const f = async (input: RequestInfo | URL, init?: RequestInit) => {
       calls.push([String(input), init]);
-      if (String(input) === "/api/me") return reply(401, { error: "signed_out" });
-      return reply(200, { user: ada });
+      return String(input) === "/api/me" ? reply(401, { error: "signed_out" }) : session();
     };
+    return { f: f as typeof fetch, calls };
+  };
+
+  it("stays hidden, fetching nothing, where sign-in can't work", async () => {
+    const f = vi.fn();
+    await initAccount(root, { fetch: f, loadGoogle, location: loc("file:///dist/index.html"), dev: false });
+    expect(root.hidden).toBe(true);
+    expect(f).not.toHaveBeenCalled();
+    expect(loadGoogle).not.toHaveBeenCalled();
+  });
+
+  it("stays hidden when the API isn't there", async () => {
+    await initAccount(root, { fetch: async () => reply(404, "Not found", "text/plain"), loadGoogle, location: PROD });
+    expect(root.hidden).toBe(true);
+  });
+
+  it("shows a plain Sign in button when signed out, without loading Google", async () => {
+    await initAccount(root, { fetch: signedOutApi(() => reply(500)).f, loadGoogle, location: PROD });
+    expect(root.hidden).toBe(false);
+    expect(signInButton().textContent).toBe("Sign in");
+    expect(loadGoogle).not.toHaveBeenCalled();
+    signInButton().dispatchEvent(new Event("pointerenter"));
+    expect(loadGoogle).toHaveBeenCalledTimes(1); // reaching for it loads Google, once
+    signInButton().dispatchEvent(new Event("focus"));
+    expect(loadGoogle).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens Google's popup for just who you are, and signs in with the code", async () => {
+    const { f, calls } = signedOutApi(() => reply(200, { user: ada }));
     const changes: (AccountUser | null)[] = [];
     const off = onAccountChange((u) => changes.push(u));
-    await initAccount(root, { fetch: f as typeof fetch, loadGis: async () => gis, location: PROD });
-    expect(root.hidden).toBe(false);
-    expect(gisConfig).toMatchObject({ client_id: expect.stringContaining(".apps.googleusercontent.com"), auto_select: false });
+    await initAccount(root, { fetch: f, loadGoogle, location: PROD });
 
-    root.querySelector("button")!.click();
+    signInButton().click();
     await settle();
     await settle();
+    expect(codeConfig).toMatchObject({
+      client_id: expect.stringContaining(".apps.googleusercontent.com"),
+      scope: "openid email profile",
+      ux_mode: "popup",
+    });
     const [url, init] = calls[1];
     expect(url).toBe("/api/session");
-    expect(init).toMatchObject({ method: "POST", headers: { "Content-Type": "application/json" } });
-    expect(JSON.parse(String(init!.body))).toEqual({ credential: "stub.jwt" });
+    expect(init).toMatchObject({ method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" } });
+    expect(JSON.parse(String(init!.body))).toEqual({ code: "one-time-code" });
     expect(root.querySelector(".account-button")!.textContent).toBe("Ada");
     expect(currentUser()).toEqual(ada);
     expect(changes.at(-1)).toEqual(ada);
     off();
   });
 
+  it("opens the popup straight from the click once Google has loaded", async () => {
+    await initAccount(root, { fetch: signedOutApi(() => reply(200, { user: ada })).f, loadGoogle, location: PROD });
+    signInButton().dispatchEvent(new Event("pointerenter"));
+    await settle();
+    let opened = false;
+    popup = () => (opened = true);
+    signInButton().click();
+    expect(opened).toBe(true); // synchronously, inside the click
+  });
+
   it("says so when sign-in fails, and offers the button again", async () => {
-    const f = async (input: RequestInfo | URL) =>
-      String(input) === "/api/me" ? reply(401, { error: "signed_out" }) : reply(401, { error: "invalid_token" });
-    await initAccount(root, { fetch: f as typeof fetch, loadGis: async () => gis, location: PROD });
-    root.querySelector("button")!.click();
+    await initAccount(root, { fetch: signedOutApi(() => reply(401, { error: "invalid_token" })).f, loadGoogle, location: PROD });
+    signInButton().click();
     await settle();
     await settle();
     expect(root.querySelector(".account-error")!.textContent).toBe("Couldn't sign in. Try again.");
-    expect(root.querySelector("button")!.textContent).toBe("Sign in with Google");
+    expect(signInButton().textContent).toBe("Sign in");
+  });
+
+  it("closing Google's window just brings the button back; a blocked window says so", async () => {
+    const { f, calls } = signedOutApi(() => reply(500));
+    await initAccount(root, { fetch: f, loadGoogle, location: PROD });
+    popup = (cfg) => cfg.error_callback!({ type: "popup_closed" });
+    signInButton().click();
+    await settle();
+    expect(root.querySelector(".account-error")).toBeNull();
+    expect(signInButton()).not.toBeNull();
+
+    popup = (cfg) => cfg.error_callback!({ type: "popup_failed_to_open" });
+    signInButton().click();
+    await settle();
+    expect(root.querySelector(".account-error")!.textContent).toBe("Your browser blocked Google's window. Click Sign in again.");
+    expect(calls).toHaveLength(1); // only /api/me
+  });
+
+  it("says when Google can't be reached, and can try again", async () => {
+    let fail = true;
+    const load = vi.fn(async () => {
+      if (fail) throw new Error("offline");
+      return google;
+    });
+    await initAccount(root, { fetch: signedOutApi(() => reply(200, { user: ada })).f, loadGoogle: load, location: PROD });
+    signInButton().click();
+    await settle();
+    expect(root.querySelector(".account-error")!.textContent).toBe("Couldn't reach Google. Try again.");
+    fail = false;
+    signInButton().click();
+    await settle();
+    await settle();
+    expect(root.querySelector(".account-button")!.textContent).toBe("Ada");
   });
 
   it("shows the person when already signed in, without loading Google", async () => {
-    const load = vi.fn();
-    await initAccount(root, { fetch: async () => reply(200, { user: { ...ada, picture: null } }), loadGis: load, location: PROD });
-    expect(load).not.toHaveBeenCalled();
+    await initAccount(root, { fetch: async () => reply(200, { user: { ...ada, picture: null } }), loadGoogle, location: PROD });
+    expect(loadGoogle).not.toHaveBeenCalled();
     const button = root.querySelector(".account-button")!;
     expect(button.textContent).toBe("AAda"); // initial avatar + first name
     expect(button.getAttribute("title")).toBe("Signed in as ada@example.com");

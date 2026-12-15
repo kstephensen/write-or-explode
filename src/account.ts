@@ -6,7 +6,7 @@
  * branch previews all look exactly as before.
  */
 import { GOOGLE_CLIENT_ID, SIGN_IN_ORIGINS } from "../shared/google";
-import { loadGis, type GisId } from "./gis";
+import { loadOAuth2, type GoogleOAuth2 } from "./google";
 
 export interface AccountUser {
   name: string | null;
@@ -68,19 +68,21 @@ export async function fetchMe(fetchImpl: Fetch = fetch, timeoutMs = ME_TIMEOUT_M
 
 export type SignInResult = { ok: true; user: AccountUser } | { ok: false; error: string };
 
-export async function postSession(credential: string, fetchImpl: Fetch = fetch): Promise<SignInResult> {
+/** POST /api/session with the one-time code from Google's sign-in popup. */
+export async function postSession(code: string, fetchImpl: Fetch = fetch): Promise<SignInResult> {
   try {
     const res = await fetchImpl("/api/session", {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ credential }),
+      // X-Requested-With: Google's code-model guide has the server require it, against CSRF.
+      headers: { "Content-Type": "application/json", Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+      body: JSON.stringify({ code }),
     });
     const body = await readJson(res);
     const user = res.ok ? parseUser(body) : null;
     if (user) return { ok: true, user };
-    const code = (body as { error?: unknown } | undefined)?.error;
-    return { ok: false, error: typeof code === "string" ? code : "failed" };
+    const err = (body as { error?: unknown } | undefined)?.error;
+    return { ok: false, error: typeof err === "string" ? err : "failed" };
   } catch {
     return { ok: false, error: "network" };
   }
@@ -121,13 +123,17 @@ function setUser(u: AccountUser | null): void {
 
 export interface AccountOptions {
   fetch?: Fetch;
-  loadGis?: () => Promise<GisId>;
+  loadGoogle?: () => Promise<GoogleOAuth2>;
   location?: Pick<Location, "protocol" | "origin" | "hostname">;
   dev?: boolean;
 }
 
+/** Just who you are: Drive asks for its own permission when you first save there. */
+const SIGN_IN_SCOPES = "openid email profile";
+
 const SIGN_IN_ERRORS: Record<string, string> = {
   email_unverified: "That Google account's email isn't verified.",
+  not_configured: "Sign-in isn't available right now.",
 };
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]) => {
@@ -152,14 +158,25 @@ function avatar(u: AccountUser): HTMLElement {
 /** Set up the account spot in `root`. Resolves once it has settled on what to show. */
 export async function initAccount(root: HTMLElement, opts: AccountOptions = {}): Promise<void> {
   const fetchImpl = opts.fetch ?? ((input, init) => fetch(input, init));
-  const getGis = opts.loadGis ?? (() => loadGis());
+  const getGoogle = opts.loadGoogle ?? loadOAuth2;
   const loc = opts.location ?? location;
   const dev = opts.dev ?? import.meta.env.DEV;
 
   root.hidden = true;
   if (!accountsAvailable(loc, dev)) return;
 
-  let gis: GisId | null = null;
+  // Google's library loads only when someone reaches for Sign in (hover, focus or touch), so
+  // signed-out visitors load nothing from Google. Loaded by the click, the popup opens on it.
+  let google: GoogleOAuth2 | null = null;
+  let loadingGoogle: Promise<GoogleOAuth2> | null = null;
+  const loadGoogle = () =>
+    (loadingGoogle ??= getGoogle().then(
+      (g) => (google = g),
+      (e: unknown) => {
+        loadingGoogle = null; // a later try can load it
+        throw e;
+      },
+    ));
 
   const hide = () => {
     root.hidden = true;
@@ -171,31 +188,46 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
     root.hidden = false;
   };
 
-  async function showSignedOut(message?: string): Promise<void> {
+  /** A plain "Sign in" button, with a message before it if there is one. */
+  function showSignedOut(message?: string): void {
     setUser(null);
-    if (!gis) {
-      try {
-        gis = await getGis();
-        gis.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => void finishSignIn(r.credential), auto_select: false, context: "signin", ux_mode: "popup" });
-      } catch {
-        gis = null;
-        hide(); // Google's library didn't load (offline, blocked): no sign-in, nothing else changes.
-        return;
-      }
-    }
-    const button = el("div", { className: "account-google" });
+    const button = el("button", { type: "button", className: "cmd account-signin", textContent: "Sign in", title: "Sign in with Google" });
+    const warm = () => void loadGoogle().catch(() => {});
+    for (const type of ["pointerenter", "focus", "touchstart"]) button.addEventListener(type, warm, { once: true, passive: true });
+    button.addEventListener("click", () => void startSignIn(button));
     const note = message ? el("span", { className: "account-note account-error", textContent: message }) : null;
     if (note) note.setAttribute("role", "status");
     root.replaceChildren(...(note ? [note] : []), button);
     root.hidden = false;
-    gis.renderButton(button, { type: "standard", theme: "filled_black", size: "small", text: "signin_with", shape: "pill", logo_alignment: "left" });
+  }
+
+  /** Open Google's account picker. It sends back a one-time code for the Worker to exchange. */
+  async function startSignIn(button: HTMLButtonElement): Promise<void> {
+    let g = google;
+    if (!g) {
+      button.disabled = true;
+      try {
+        g = await loadGoogle();
+      } catch {
+        showSignedOut("Couldn't reach Google. Try again.");
+        return;
+      }
+    }
+    g.initCodeClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: SIGN_IN_SCOPES,
+      ux_mode: "popup",
+      callback: (r) => (r.code ? void finishSignIn(r.code) : showSignedOut()),
+      error_callback: (e) =>
+        showSignedOut(e.type === "popup_failed_to_open" ? "Your browser blocked Google's window. Click Sign in again." : undefined),
+    }).requestCode();
   }
 
   async function finishSignIn(credential: string): Promise<void> {
     showNote("Signing in…");
     const result = await postSession(credential, fetchImpl);
     if (result.ok) showSignedIn(result.user);
-    else await showSignedOut(SIGN_IN_ERRORS[result.error] ?? "Couldn't sign in. Try again.");
+    else showSignedOut(SIGN_IN_ERRORS[result.error] ?? "Couldn't sign in. Try again.");
   }
 
   function showSignedIn(u: AccountUser): void {
@@ -236,7 +268,7 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
           close();
           showNote("Account deleted.");
           setUser(null);
-          window.setTimeout(() => void showSignedOut(), 3000);
+          window.setTimeout(() => showSignedOut(), 3000);
         } else {
           yes.disabled = no.disabled = false;
           status.textContent = "Couldn't delete your account. Try again.";
@@ -277,7 +309,7 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
       signOutBtn.disabled = true;
       if (await send("DELETE", "/api/session", fetchImpl)) {
         close();
-        await showSignedOut();
+        showSignedOut();
       } else {
         signOutBtn.disabled = false;
         status.textContent = "Couldn't sign out. Try again.";
@@ -291,6 +323,6 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
 
   const me = await fetchMe(fetchImpl);
   if (me.status === "signedIn") showSignedIn(me.user);
-  else if (me.status === "signedOut") await showSignedOut();
+  else if (me.status === "signedOut") showSignedOut();
   else hide();
 }

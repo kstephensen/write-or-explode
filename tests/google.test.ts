@@ -27,6 +27,7 @@ function fakeGis(mode: { current: Mode }) {
           };
         },
         hasGrantedAllScopes: (resp, ...scopes) => scopes.every((s) => (resp.scope ?? "").split(" ").includes(s)),
+        initCodeClient: () => ({ requestCode() {} }),
       },
     },
   };

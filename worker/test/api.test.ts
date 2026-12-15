@@ -2,9 +2,10 @@ import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import { hashToken } from "../auth";
 import { USER_DATA_TABLES } from "../users";
-import { call, claims, cookiePair, count, DAY, PROD, req, signIn, signToken, T0 } from "./helpers";
+import { call, claims, cookiePair, count, DAY, PROD, req, signIn, signToken, T0, tokenRequests } from "./helpers";
 
 beforeEach(async () => {
+  tokenRequests.length = 0;
   await env.DB.batch([env.DB.prepare("DELETE FROM auth_sessions"), env.DB.prepare("DELETE FROM users")]);
 });
 
@@ -48,7 +49,7 @@ describe("routing", () => {
 
 describe("CSRF guard", () => {
   const post = async (url: string, opts: Parameters<typeof req>[2]) =>
-    call(req("POST", url, { body: { credential: await signToken() }, ...opts }));
+    call(req("POST", url, { body: { code: await signToken() }, ...opts }));
 
   it("rejects a missing or foreign Origin", async () => {
     expect((await post(`${PROD}/api/session`, { origin: null })).status).toBe(403);
@@ -86,7 +87,7 @@ describe("CSRF guard", () => {
 
 describe("POST /api/session (sign in)", () => {
   it("creates the user and sets a __Host- cookie on https", async () => {
-    const res = await call(req("POST", `${PROD}/api/session`, { body: { credential: await signToken() } }));
+    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken() } }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       user: { name: "Ada Lovelace", email: "ada@example.com", picture: "https://lh3.googleusercontent.com/a/ada" },
@@ -105,7 +106,7 @@ describe("POST /api/session (sign in)", () => {
   });
 
   it("uses a plain cookie without Secure on http://localhost", async () => {
-    const res = await call(req("POST", `${LOCAL}/api/session`, { body: { credential: await signToken() } }));
+    const res = await call(req("POST", `${LOCAL}/api/session`, { body: { code: await signToken() } }));
     expect(res.status).toBe(200);
     const cookie = res.headers.get("Set-Cookie")!;
     expect(cookie).toMatch(/^woe_session=/);
@@ -114,7 +115,7 @@ describe("POST /api/session (sign in)", () => {
   });
 
   it("refuses plain http on any other host", async () => {
-    const res = await call(req("POST", "http://writeorexplode.com/api/session", { body: { credential: await signToken() } }));
+    const res = await call(req("POST", "http://writeorexplode.com/api/session", { body: { code: await signToken() } }));
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: "insecure" });
     expect(res.headers.get("Set-Cookie")).toBeNull();
@@ -139,7 +140,7 @@ describe("POST /api/session (sign in)", () => {
 
   it("replaces the session the request already had", async () => {
     const first = await signIn();
-    const res = await call(req("POST", `${PROD}/api/session`, { cookie: first, body: { credential: await signToken() } }));
+    const res = await call(req("POST", `${PROD}/api/session`, { cookie: first, body: { code: await signToken() } }));
     expect(res.status).toBe(200);
     expect(await count("SELECT count(*) AS n FROM auth_sessions")).toBe(1);
     expect((await call(req("GET", `${PROD}/api/me`, { cookie: first }))).status).toBe(401);
@@ -152,7 +153,7 @@ describe("POST /api/session (sign in)", () => {
   });
 
   it("answers bad input with 400", async () => {
-    for (const body of ["{not json", {}, { credential: 42 }, { credential: "" }, null, []]) {
+    for (const body of ["{not json", {}, { code: 42 }, { code: "" }, null, []]) {
       const res = await call(req("POST", `${PROD}/api/session`, { body: body === null ? "null" : body }));
       expect(res.status, JSON.stringify(body)).toBe(400);
       expect(await res.json()).toEqual({ error: "bad_request" });
@@ -160,18 +161,75 @@ describe("POST /api/session (sign in)", () => {
   });
 
   it("answers an invalid token with 401 invalid_token and an unverified email with 401 email_unverified", async () => {
-    const bad = await call(req("POST", `${PROD}/api/session`, { body: { credential: await signToken(claims({ aud: "x" })) } }));
+    const bad = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken(claims({ aud: "x" })) } }));
     expect(bad.status).toBe(401);
     expect(await bad.json()).toEqual({ error: "invalid_token" });
-    const unverified = await call(req("POST", `${PROD}/api/session`, { body: { credential: await signToken(claims({ email_verified: false })) } }));
+    const unverified = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken(claims({ email_verified: false })) } }));
     expect(unverified.status).toBe(401);
     expect(await unverified.json()).toEqual({ error: "email_unverified" });
     expect(await count("SELECT count(*) AS n FROM users")).toBe(0);
   });
 
-  it("refuses bodies over 16 KB", async () => {
-    const res = await call(req("POST", `${PROD}/api/session`, { body: { credential: "x".repeat(17 * 1024) } }));
+  it("refuses bodies over 4 KB", async () => {
+    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: "x".repeat(5 * 1024) } }));
     expect(res.status).toBe(413);
+  });
+});
+
+describe("POST /api/session: the code exchange", () => {
+  it("sends Google the code, our client and secret, and the page's origin as redirect_uri", async () => {
+    const code = await signToken();
+    expect((await call(req("POST", `${LOCAL}/api/session`, { origin: "http://localhost:5173", body: { code } }))).status).toBe(200);
+    expect(tokenRequests).toHaveLength(1);
+    expect(Object.fromEntries(tokenRequests[0])).toEqual({
+      code,
+      client_id: expect.stringContaining(".apps.googleusercontent.com"),
+      client_secret: "test-secret",
+      redirect_uri: "http://localhost:5173",
+      grant_type: "authorization_code",
+    });
+  });
+
+  it("tries redirect_uri=postmessage if Google says the origin doesn't match", async () => {
+    const google: typeof fetch = async (_i, init) => {
+      const form = new URLSearchParams(String(init?.body));
+      tokenRequests.push(form);
+      if (form.get("redirect_uri") !== "postmessage") return Response.json({ error: "redirect_uri_mismatch" }, { status: 400 });
+      return Response.json({ id_token: form.get("code") });
+    };
+    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken() } }), T0, env, google);
+    expect(res.status).toBe(200);
+    expect(tokenRequests.map((f) => f.get("redirect_uri"))).toEqual([PROD, "postmessage"]);
+  });
+
+  it("answers a spent or made-up code with 401 invalid_token, and creates nobody", async () => {
+    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: "used" } }));
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "invalid_token" });
+    expect(await count("SELECT count(*) AS n FROM users")).toBe(0);
+  });
+
+  it("answers 502 google_unavailable when Google is down or unreachable", async () => {
+    const down = await call(req("POST", `${PROD}/api/session`, { body: { code: "down" } }));
+    expect(down.status).toBe(502);
+    expect(await down.json()).toEqual({ error: "google_unavailable" });
+    const unreachable = await call(req("POST", `${PROD}/api/session`, { body: { code: "x" } }), T0, env, async () => {
+      throw new TypeError("network");
+    });
+    expect(unreachable.status).toBe(502);
+  });
+
+  it("requires the X-Requested-With header Google's popup flow asks for", async () => {
+    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken() }, headers: { "X-Requested-With": "" } }));
+    expect(res.status).toBe(403);
+    expect(tokenRequests).toHaveLength(0);
+  });
+
+  it("answers 503 not_configured without the client secret, without calling Google", async () => {
+    const res = await call(req("POST", `${PROD}/api/session`, { body: { code: await signToken() } }), T0, { ...env, GOOGLE_CLIENT_SECRET: undefined } as unknown as Env);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "not_configured" });
+    expect(tokenRequests).toHaveLength(0);
   });
 });
 

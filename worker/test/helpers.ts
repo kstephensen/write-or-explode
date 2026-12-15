@@ -40,9 +40,28 @@ export async function signToken(payload: JWTPayload = claims(), opts: { key?: Cr
     .sign(opts.key ?? pair.privateKey);
 }
 
-/** Call the Worker with test keys and a fixed clock. */
-export function call(request: Request, now = T0, e: Env = env): Promise<Response> {
-  return handle(request, e, { getKey: testKeys, now: () => now });
+/** What the fake token endpoint received, newest last. */
+export const tokenRequests: URLSearchParams[] = [];
+
+/**
+ * A stand-in for Google's token endpoint. The "code" the test sends is the signed ID token it
+ * wants back, so tests sign in with `{ code: await signToken(...) }`. A few codes act up:
+ * "used" is refused like a spent code, "down" is a Google outage.
+ */
+export const fakeGoogle: typeof fetch = async (_input, init) => {
+  const form = new URLSearchParams(String(init?.body));
+  tokenRequests.push(form);
+  const code = form.get("code");
+  const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  if (form.get("client_secret") !== "test-secret") return reply(401, { error: "invalid_client" });
+  if (code === "used") return reply(400, { error: "invalid_grant" });
+  if (code === "down") return reply(503, { error: "unavailable" });
+  return reply(200, { access_token: "ignored", id_token: code, token_type: "Bearer", expires_in: 3599 });
+};
+
+/** Call the Worker with test keys, a fake Google and a fixed clock. */
+export function call(request: Request, now = T0, e: Env = env, googleFetch: typeof fetch = fakeGoogle): Promise<Response> {
+  return handle(request, e, { getKey: testKeys, googleFetch, now: () => now });
 }
 
 interface Opts {
@@ -54,7 +73,8 @@ interface Opts {
 }
 
 export function req(method: string, url: string, opts: Opts = {}): Request {
-  const headers = new Headers(opts.headers);
+  // The header Google's popup code flow asks for; tests can override it.
+  const headers = new Headers({ "X-Requested-With": "XMLHttpRequest", ...opts.headers });
   const origin = opts.origin === undefined ? new URL(url).origin : opts.origin;
   if (origin !== null) headers.set("Origin", origin);
   if (opts.cookie) headers.set("Cookie", opts.cookie);
@@ -75,7 +95,7 @@ export function cookiePair(res: Response): string {
 
 /** Sign in as the default test user and return the cookie to send back. */
 export async function signIn(base = PROD, payload = claims(), now = T0): Promise<string> {
-  const res = await call(req("POST", `${base}/api/session`, { body: { credential: await signToken(payload) } }), now);
+  const res = await call(req("POST", `${base}/api/session`, { body: { code: await signToken(payload) } }), now);
   if (res.status !== 200) throw new Error(`sign-in failed: ${res.status} ${await res.text()}`);
   return cookiePair(res);
 }

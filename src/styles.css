@@ -447,13 +447,6 @@ input[type="range"] {
   min-height: 28px;
 }
 
-.account-google {
-  display: inline-flex;
-  /* Google's button is an iframe with a light color scheme. Any other scheme here (even
-     "normal", under the page's dark one) makes the browser paint a white box behind it. */
-  color-scheme: light;
-}
-
 .account-note {
   color: var(--fg-faint);
 }

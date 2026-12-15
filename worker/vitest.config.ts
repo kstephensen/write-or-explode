@@ -11,7 +11,7 @@ export default defineConfig({
       miniflare: {
         compatibilityDate: "2026-12-14",
         d1Databases: ["DB"],
-        bindings: { TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "../migrations")) },
+        bindings: { GOOGLE_CLIENT_SECRET: "test-secret", TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "../migrations")) },
       },
     })),
   ],

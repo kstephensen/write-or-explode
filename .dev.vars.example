@@ -1,0 +1,4 @@
+# Local only. Copy to .dev.vars (gitignored) for `npm run dev:api`.
+# The web client's secret, from Google Cloud console → Google Auth Platform → Clients.
+# On the live site it's a Worker secret: npx wrangler secret put GOOGLE_CLIENT_SECRET
+GOOGLE_CLIENT_SECRET=
