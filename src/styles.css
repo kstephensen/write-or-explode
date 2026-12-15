@@ -611,6 +611,28 @@ input[type="text"]:focus {
   margin-left: 0.6rem;
 }
 
+/* The best day's box holds a pixel crown, 7 by 6 pixels so the box shows around it. No outline:
+   in gaps this narrow it fills in between the points. A deep gold reads on every shade instead. */
+.heat-cell.best {
+  display: inline-grid;
+  place-items: center;
+}
+
+.heat-cell.best::before,
+.crown {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 6px;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'><path fill='%23d39b1c' d='M0 0h1v2H0zM3 0h1v2H3zM6 0h1v2H6zM0 2h2v1H0zM3 2h1v1H3zM5 2h2v1H5zM0 3h7v1H0zM0 4h3v1H0zM4 4h3v1H4z'/><path fill='%23c8321f' d='M3 4h1v1H3z'/><path fill='%238a5a0b' d='M0 5h7v1H0z'/></svg>") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+.crown {
+  margin-right: 0.35em;
+  vertical-align: 0;
+}
+
 @media (max-width: 480px) {
   .heat {
     --cell: 8px;

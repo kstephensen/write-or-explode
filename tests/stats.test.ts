@@ -193,6 +193,10 @@ describe("chartData", () => {
     expect(data).toMatchObject({ words: 1500, finished: 2, exploded: 2, best: { day: "2026-12-15", words: 1200 } });
     expect(data).toMatchObject({ currentStreak: 2, longestStreak: 2 });
   });
+  it("gives a tie for best day to the most recent day", () => {
+    const tied = chartData([rec(day(-5), true, 800), rec(day(-2), true, 800), rec(day(-1), true, 300)], now);
+    expect(tied.best).toEqual({ day: isoDate(day(-2)), words: 800 });
+  });
   it("labels the first week of each month", () => {
     expect(data.months.map((m) => m.week)).toEqual([2, 6, 11, 15, 19, 24]);
   });

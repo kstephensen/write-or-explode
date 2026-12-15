@@ -175,7 +175,7 @@ export interface ChartData {
   words: number;
   finished: number;
   exploded: number;
-  /** The day with the most words kept in the weeks shown, if any. */
+  /** The day with the most words kept in the weeks shown, if any. A tie goes to the most recent day. */
   best: { day: string; words: number } | null;
 }
 
@@ -209,7 +209,7 @@ export function chartData(history: SessionRecord[], now: Date = new Date(), week
       data.words += t.words;
       data.finished += t.finished;
       data.exploded += t.exploded;
-      if (t.words > 0 && (!data.best || t.words > data.best.words)) data.best = { day, words: t.words };
+      if (t.words > 0 && (!data.best || t.words >= data.best.words)) data.best = { day, words: t.words };
     }
     data.weeks.push(week);
   }

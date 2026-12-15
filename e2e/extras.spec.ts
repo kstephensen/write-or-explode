@@ -131,7 +131,8 @@ test("stats show streak and words this week after a session", async ({ page }) =
   await expect(card.locator(".heat-cell.today")).toHaveAttribute("data-level", "1");
   await expect(card.locator(".stats-fig").first()).toHaveText("1day streak");
   await card.locator(".heat-cell.today").hover();
-  await expect(card.locator(".heat-detail")).toContainText("50 words · 1 finished");
+  await expect(card.locator(".heat-detail")).toContainText("50 words · 1 finished · best day");
+  await expect(card.locator(".heat-cell.best")).toHaveAttribute("data-day", /\d{4}-\d{2}-\d{2}/);
   // Keyboard: focus opens it, Esc closes it.
   await page.mouse.move(0, 0);
   await expect(card).toBeHidden();
