@@ -121,7 +121,10 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
+  /* May run a little wider than the text column, to stay on one line. */
+  width: max-content;
+  max-width: calc(100vw - 48px);
   font-family: var(--sans);
   font-size: 13px;
 }
@@ -138,6 +141,48 @@ textarea {
 
 .config-presets {
   display: contents;
+}
+
+/* Small line icons, drawn in the text colour so they light up with their chip. */
+.ico {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chip span,
+.config-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+/* Full screen: an icon-only button at the end of the bar. */
+.chip-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.45rem;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg-faint);
+  cursor: pointer;
+  transition: color 120ms;
+}
+
+.chip-button:hover,
+.chip-button:focus-visible {
+  color: var(--fg);
+}
+
+.chip-button .ico {
+  width: 15px;
+  height: 15px;
 }
 
 .config-label {
@@ -160,7 +205,7 @@ textarea {
 }
 
 .chip span {
-  padding: 0.3rem 0.55rem;
+  padding: 0.3rem 0.5rem;
   border-radius: 5px;
   color: var(--fg-faint);
   white-space: nowrap;
@@ -180,9 +225,10 @@ textarea {
   outline-offset: -2px;
 }
 
-/* "custom": a number field dressed as a chip. Lit when it holds the value in use. */
+/* Custom: a number field dressed as a chip. Empty, it's just a pencil; it widens to type
+   in, and is lit when it holds the value in use. */
 .config input.chip-input {
-  width: 4.4em;
+  width: 3.6em;
   padding: 0.3rem 0.3rem;
   border: 0;
   border-radius: 5px;
@@ -210,6 +256,78 @@ textarea {
   background: var(--bg);
   color: var(--fg);
   outline: none;
+}
+
+.config input.chip-input:placeholder-shown:not(:focus) {
+  width: 2.1em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2357534d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E") center / 13px no-repeat;
+  cursor: pointer;
+}
+
+.config input.chip-input:placeholder-shown:not(:focus):hover {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f8a82' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E");
+}
+
+.config input.chip-input:placeholder-shown:not(:focus)::placeholder {
+  color: transparent;
+}
+
+/* Tooltips: a short note under a setting after a brief hover, or when it has keyboard focus. */
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 5;
+  width: max-content;
+  max-width: 16rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.4);
+  color: var(--fg-dim);
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  white-space: normal;
+  text-wrap: balance;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -3px);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease,
+    visibility 0s linear 120ms;
+}
+
+[data-tip]:hover::after,
+[data-tip]:has(:focus-visible)::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition:
+    opacity 150ms ease 400ms,
+    transform 150ms ease 400ms,
+    visibility 0s linear 400ms;
+}
+
+/* A chip's own note wins over its group's. */
+[data-tip]:has([data-tip]:hover)::after {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (hover: none) {
+  [data-tip]:hover::after {
+    display: none;
+  }
 }
 
 .config input.chip-input::-webkit-inner-spin-button,

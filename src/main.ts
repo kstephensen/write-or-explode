@@ -45,10 +45,16 @@ const done = createDoneScreen({
 // ---------- Fullscreen ----------
 
 const btnFullscreen = $<HTMLButtonElement>("#btn-fullscreen");
-btnFullscreen.hidden = !fullscreenSupported();
+// An icon at the end of the settings bar: corners out to enter, corners in to leave.
+const FULLSCREEN_PATHS = { enter: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", exit: "M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5" };
+btnFullscreen.closest<HTMLElement>(".config-fullscreen")!.hidden = !fullscreenSupported();
 btnFullscreen.addEventListener("click", () => void toggleFullscreen());
 onFullscreenChange(() => {
-  btnFullscreen.textContent = isFullscreen() ? "Exit full screen" : "Full screen";
+  const on = isFullscreen();
+  const label = on ? "Exit full screen" : "Full screen";
+  btnFullscreen.setAttribute("aria-label", label);
+  btnFullscreen.parentElement!.dataset.tip = label;
+  btnFullscreen.querySelector("path")!.setAttribute("d", on ? FULLSCREEN_PATHS.exit : FULLSCREEN_PATHS.enter);
 });
 
 // F toggles fullscreen outside the writing screen, when not typing in a field.

@@ -31,6 +31,9 @@ export interface SetupScreen {
   renderStats(): void;
 }
 
+/** "1–180", kept on one line (a word joiner on each side of the dash). */
+const range = (min: number, max: number) => `${min.toLocaleString()}\u2060–\u2060${max.toLocaleString()}`;
+
 /** One click each. Anything else in range goes in the "custom" field beside them. */
 const PRESETS = { minutes: [5, 10, 15, 30], words: [250, 500, 1000], grace: [3, 5, 10, 15] } as const;
 
@@ -99,11 +102,13 @@ export function createSetupScreen(deps: SetupScreenDeps): SetupScreen {
     amountInput.min = String(lim.min);
     amountInput.max = String(lim.max);
     amountInput.step = type === "words" ? "50" : "1";
-    amountInput.title = `${lim.min.toLocaleString()}–${lim.max.toLocaleString()} ${type}`;
+    $("#goal-group").dataset.tip =
+      type === "minutes"
+        ? `How long to write. Or set your own, ${range(lim.min, lim.max)}\u00a0minutes.`
+        : `How many words to write. Or set your own, ${range(lim.min, lim.max)}.`;
     renderPresets(goalPresets, "amountPreset", PRESETS[type], goalAmount(settings), amountInput, String);
     graceInput.min = String(LIMITS.graceSeconds.min);
     graceInput.max = String(LIMITS.graceSeconds.max);
-    graceInput.title = `${LIMITS.graceSeconds.min}–${LIMITS.graceSeconds.max} seconds`;
     renderPresets(gracePresets, "gracePreset", PRESETS.grace, settings.graceSeconds, graceInput, (n) => `${n}s`);
     hardcoreInput.checked = settings.hardcore;
     hideTextInput.checked = settings.hideText;

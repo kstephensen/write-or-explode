@@ -23,29 +23,33 @@
 
         <form id="setup-form" class="config" autocomplete="off" novalidate aria-label="Settings">
           <fieldset class="config-group" aria-label="Rules">
-            <label class="chip" title="No backspace, no arrows, no paste, no going back">
-              <input id="hardcore" name="hardcore" type="checkbox" /><span>hardcore</span>
+            <label class="chip" data-tip="No backspace, arrows or paste. No going back.">
+              <input id="hardcore" name="hardcore" type="checkbox" /><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>hardcore</span>
             </label>
-            <label class="chip" title="Show only the line you’re on">
-              <input id="hide-text" name="hideText" type="checkbox" /><span>hide text</span>
+            <label class="chip" data-tip="Show only the line you’re on.">
+              <input id="hide-text" name="hideText" type="checkbox" /><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.2-5.5 9-5.5 9 5.5 9 5.5-3.2 5.5-9 5.5S3 12 3 12z" /><circle cx="12" cy="12" r="2.5" /><path d="M4 4l16 16" /></svg>hide text</span>
             </label>
+          </fieldset>
+
+          <fieldset class="config-group" aria-label="Grace period" data-tip="Stop typing this long and the draft is deleted. Or set your own, 3&#8288;–&#8288;15&nbsp;s.">
+            <span class="config-label" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3v2.5a4 4 0 0 0 1.6 3.2L12 10.5l2.4-1.8A4 4 0 0 0 16 5.5V3M8 21v-2.5a4 4 0 0 1 1.6-3.2l2.4-1.8 2.4 1.8a4 4 0 0 1 1.6 3.2V21" /></svg>grace</span>
+            <span id="grace-presets" class="config-presets"></span>
+            <input id="grace" class="chip chip-input" name="grace" type="number" inputmode="numeric" placeholder="custom" aria-label="Custom grace period, in seconds" />
           </fieldset>
 
           <fieldset class="config-group" aria-label="Goal type">
-            <label class="chip"><input type="radio" name="goalType" value="minutes" /><span>minutes</span></label>
-            <label class="chip"><input type="radio" name="goalType" value="words" /><span>words</span></label>
+            <label class="chip" data-tip="Write for a set time."><input type="radio" name="goalType" value="minutes" /><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>minutes</span></label>
+            <label class="chip" data-tip="Write to a word count."><input type="radio" name="goalType" value="words" /><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" /></svg>words</span></label>
           </fieldset>
 
-          <fieldset class="config-group" aria-label="Goal">
+          <fieldset id="goal-group" class="config-group" aria-label="Goal">
             <span id="goal-presets" class="config-presets"></span>
             <input id="goal-amount" class="chip chip-input" name="amount" type="number" inputmode="numeric" placeholder="custom" aria-label="Custom goal" />
           </fieldset>
 
-          <fieldset class="config-group" aria-label="Grace period" title="Stop typing this long and the draft is deleted">
-            <span class="config-label" aria-hidden="true">grace</span>
-            <span id="grace-presets" class="config-presets"></span>
-            <input id="grace" class="chip chip-input" name="grace" type="number" inputmode="numeric" placeholder="custom" aria-label="Custom grace period, in seconds" />
-          </fieldset>
+          <div class="config-group config-fullscreen" data-tip="Full screen">
+            <button id="btn-fullscreen" type="button" class="chip-button" aria-label="Full screen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg></button>
+          </div>
         </form>
       </header>
 
@@ -92,10 +96,9 @@
             </p>
           </section>
           <div class="bar-row">
-            <p id="stats" class="stats" hidden></p>
             <p class="legal"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
             <div class="bar-end">
-              <button id="btn-fullscreen" type="button" class="cmd" title="Full screen">Full screen</button>
+              <p id="stats" class="stats" hidden></p>
               <div id="account" class="account" hidden></div>
             </div>
           </div>

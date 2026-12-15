@@ -142,7 +142,7 @@ test("full screen toggles from the button and ?fullscreen=1 enters on first gest
   expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(false);
   await page.locator(".brand h1").click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
-  await expect(page.locator("#btn-fullscreen")).toHaveText("Exit full screen");
+  await expect(page.locator("#btn-fullscreen")).toHaveAttribute("aria-label", "Exit full screen");
   await page.locator("#btn-fullscreen").click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
 });
