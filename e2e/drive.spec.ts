@@ -444,6 +444,8 @@ test("Drive is hidden where Google doesn't know the address", async ({ page, bas
   await expect(cmd(page, "drive-new")).toBeHidden();
   await page.keyboard.press("ControlOrMeta+Shift+S");
   await expect(page.locator("#new-confirm")).toBeVisible(); // nothing happened
+  // A request still being forwarded when the test ends would fail the run ("route.fetch: Test ended").
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 // ----- Signed in: Drive access comes from the account, with no Google window -----
