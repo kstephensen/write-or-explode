@@ -69,8 +69,7 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = 
 export class CommandBar {
   readonly root = $("#command-bar");
   private readonly msg = $("#export-msg");
-  private readonly actions = $("#bar-actions");
-  private readonly confirmRow = $("#bar-confirm");
+  private readonly confirmDialog = $<HTMLDialogElement>("#new-confirm");
   private _confirming = false;
 
   private previewTimer: ReturnType<typeof setTimeout> | undefined;
@@ -79,7 +78,7 @@ export class CommandBar {
   private showPreview: () => void = () => {};
 
   constructor(run: (cmd: Command) => void, onToggleFix: (key: string, included: boolean) => void) {
-    this.root.querySelectorAll<HTMLElement>("kbd[data-keys]").forEach((k) => {
+    document.querySelectorAll<HTMLElement>("#command-bar kbd[data-keys], #new-confirm kbd[data-keys]").forEach((k) => {
       k.textContent = keyLabel(k.dataset.keys!);
     });
     // Keep focus (and the caret) in the draft when a command is clicked.
@@ -89,6 +88,17 @@ export class CommandBar {
     this.root.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-cmd]");
       if (btn) run(btn.dataset.cmd as Command);
+    });
+
+    // "Start a new draft?" A click outside the card, like Esc, keeps editing.
+    this.confirmDialog.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-cmd]");
+      if (btn) run(btn.dataset.cmd as Command);
+      else if (e.target === this.confirmDialog) run("stay");
+    });
+    this.confirmDialog.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      run("stay");
     });
 
     // Hover (or focus) Auto-fix to skim what it will change, and untick mistakes.
@@ -169,12 +179,17 @@ export class CommandBar {
     return this._confirming;
   }
 
+  /** Ask before discarding an unexported draft, in a small card over the dimmed draft. */
   setConfirming(on: boolean): void {
     this._confirming = on;
-    this.actions.hidden = on;
-    this.confirmRow.hidden = !on;
-    this.root.classList.toggle("asking", on);
-    if (on) this.message("");
+    const d = this.confirmDialog;
+    if (on && !d.open) {
+      this.message("");
+      d.showModal();
+      d.focus(); // the card, not a button: Enter is handled as "discard" by the shortcut handler
+    } else if (!on && d.open) {
+      d.close();
+    }
   }
 
   setTypos(t: TypoCounts): void {

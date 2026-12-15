@@ -177,16 +177,20 @@
             </span>
             <button type="button" class="cmd" data-cmd="new"><kbd class="key" data-keys="mod Enter"></kbd> New draft</button>
           </div>
-          <div id="bar-confirm" class="bar-row" hidden>
-            <span class="bar-q">Not exported yet.</span>
-            <button type="button" class="cmd" data-cmd="copy-new"><kbd class="key" data-keys="mod C"></kbd> Copy, then start new</button>
-            <button type="button" class="cmd" data-cmd="download-new"><kbd class="key" data-keys="mod S"></kbd> Download, then start new</button>
-            <button type="button" class="cmd cmd-danger" data-cmd="discard"><kbd class="key" data-keys="Enter"></kbd> Discard and start new</button>
-            <button type="button" class="cmd" data-cmd="stay"><kbd class="key" data-keys="Esc"></kbd> Keep editing</button>
-          </div>
         </div>
       </footer>
     </section>
+
+    <dialog id="new-confirm" class="confirm" tabindex="-1" aria-labelledby="confirm-q" aria-describedby="confirm-why">
+      <h2 id="confirm-q" class="confirm-q">Start a new draft?</h2>
+      <p id="confirm-why" class="confirm-why">This one hasn’t been copied or downloaded yet.</p>
+      <div class="confirm-choices">
+        <button type="button" class="choice-row" data-cmd="download-new"><kbd class="key" data-keys="mod S"></kbd><span>Download, then start new</span></button>
+        <button type="button" class="choice-row" data-cmd="copy-new"><kbd class="key" data-keys="mod C"></kbd><span>Copy, then start new</span></button>
+        <button type="button" class="choice-row choice-danger" data-cmd="discard"><kbd class="key" data-keys="Enter"></kbd><span>Discard this draft</span></button>
+      </div>
+      <button type="button" class="cmd confirm-stay" data-cmd="stay"><kbd class="key" data-keys="Esc"></kbd> Keep editing</button>
+    </dialog>
 
     <section id="review" class="review" role="dialog" aria-modal="true" aria-labelledby="review-heading" tabindex="-1" hidden>
       <div class="review-progress"><div id="review-fill" class="review-fill"></div></div>

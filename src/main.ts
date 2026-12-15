@@ -670,7 +670,7 @@ function startNewDraft(): void {
   show("setup");
 }
 
-/** Start over, asking first (in the bar, not a dialog) if the draft hasn't been exported. */
+/** Start over, asking first if the draft hasn't been exported. */
 function newDraft(): void {
   if (!draft || exported) startNewDraft();
   else bar.setConfirming(true);
@@ -731,7 +731,6 @@ document.addEventListener(
       else if (isMod(e) && e.code === "KeyS") handle("download-new");
       else if (e.key === "Enter" && !isMod(e) && !e.shiftKey && !e.altKey) handle("discard");
       else if (e.key === "Escape") handle("stay");
-      else if (!["Shift", "Meta", "Control", "Alt"].includes(e.key)) bar.setConfirming(false); // carry on editing
       return;
     }
     if (e.altKey && !isMod(e) && e.code === "KeyS") {

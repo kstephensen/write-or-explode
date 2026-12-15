@@ -24,7 +24,7 @@ Write or Explode separates drafting from editing, and it only does the drafting.
    | `⌥S` / `Alt+S` | **Review**: go through typos one at a time |
    | `⌘C` / `Ctrl+C` with nothing selected | **Copy all**: the exact draft as plain text (with a selection, it copies just that) |
    | `⌘S` / `Ctrl+S` | **Download**: `YYYY-MM-DD-<title-slug or "draft">.md` (title as an H1), or `.txt` (toggle next to it, remembered). Paragraphs are separated by a blank line. |
-   | `⌘↵` / `Ctrl+Enter` | **New draft**: back to setup with a blank prompt. If the draft isn't exported yet, the bar asks first: copy or download then start new, `↵` discard, or `Esc` keep editing. |
+   | `⌘↵` / `Ctrl+Enter` | **New draft**: back to setup with a blank prompt. If the draft isn't exported yet, a small card asks first: `⌘S` download or `⌘C` copy then start new, `↵` discard, or `Esc` (or a click outside) to keep editing. |
 
 **Hardcore mode** (on by default) blocks everything that deletes text or moves back through it until the goal is reached:
 - Backspace and Delete with any modifier

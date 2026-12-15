@@ -71,9 +71,9 @@ test("Cmd/Ctrl+C with nothing selected copies the whole draft", async ({ page, c
 test("Cmd/Ctrl+Enter asks first when unexported: Esc keeps editing, Enter discards", async ({ page }) => {
   await openWithDraft(page, CLEAN);
   await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(page.locator("#bar-confirm")).toBeVisible();
+  await expect(page.locator("#new-confirm")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("#bar-confirm")).toBeHidden();
+  await expect(page.locator("#new-confirm")).toBeHidden();
   await expectText(page.locator("#final"), CLEAN); // Enter didn't leak into the draft
 
   await page.keyboard.press("ControlOrMeta+Enter");
@@ -90,13 +90,17 @@ test("from the confirm row, Cmd/Ctrl+S downloads then starts a new draft", async
   await expect(page.getByRole("button", { name: "Start writing" })).toBeVisible();
 });
 
-test("typing while it asks just keeps editing", async ({ page }) => {
+test("the question is a card over the draft: a click outside keeps editing, and nothing leaks in", async ({ page }) => {
   await openWithDraft(page, CLEAN);
   await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(page.locator("#bar-confirm")).toBeVisible();
-  await page.keyboard.type("x");
-  await expect(page.locator("#bar-confirm")).toBeHidden();
-  await expect(page.locator("#final")).toContainText("x");
+  const dialog = page.getByRole("dialog", { name: "Start a new draft?" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.type("x"); // stray keys do nothing while it asks
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(5, 5); // outside the card
+  await expect(dialog).toBeHidden();
+  await expectText(page.locator("#final"), CLEAN);
+  await expect(page.locator("#final")).toBeFocused();
 });
 
 test("Cmd/Ctrl+Enter after exporting goes straight to a new draft", async ({ page }) => {

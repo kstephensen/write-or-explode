@@ -91,10 +91,11 @@ test("a completed draft survives a refresh until exported", async ({ page }) => 
 test("a new draft with an unexported one asks first, in the bar", async ({ page }) => {
   await winWordsGoal(page);
   await cmd(page, "new").click();
-  await expect(page.locator("#bar-confirm")).toBeVisible();
-  await expect(page.locator("#bar-confirm")).toContainText("Not exported yet.");
+  const dialog = page.getByRole("dialog", { name: "Start a new draft?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("hasn’t been copied or downloaded");
   await cmd(page, "stay").click(); // keep editing
-  await expect(page.locator("#bar-confirm")).toBeHidden();
+  await expect(dialog).toBeHidden();
   await expect(page.locator("#final")).toBeVisible();
 
   await cmd(page, "new").click();
