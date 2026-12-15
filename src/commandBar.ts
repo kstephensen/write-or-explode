@@ -35,7 +35,7 @@ export interface TypoCounts {
 }
 
 /** How long a confirmation ("Copied ✓", "Fixed 3 typos ✓ …") stays in the bar. */
-export const MESSAGE_MS = 6000;
+export const MESSAGE_MS = 4000;
 
 export const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 

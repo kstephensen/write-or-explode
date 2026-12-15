@@ -156,7 +156,7 @@ test("confirmations fade from the bar after a few seconds", async ({ page }) => 
   await expect(page.locator("#n-auto")).toHaveText("2");
   await page.keyboard.press("Alt+Shift+KeyS");
   await expect(msg(page)).toContainText("Fixed 2 typos ✓");
-  await page.clock.runFor(5000);
+  await page.clock.runFor(3000);
   await expect(msg(page)).toContainText("Fixed 2 typos ✓"); // still there to act on
   await page.clock.runFor(1500);
   await expect(msg(page)).toHaveText("");
