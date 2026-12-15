@@ -1582,3 +1582,14 @@ body.reviewing {
     padding: 0.5rem 0;
   }
 }
+
+/* Privacy and Terms links on the start page: quieter than the commands beside them. */
+.cmd.legal {
+  color: var(--fg-faint);
+  text-decoration: none;
+}
+
+.cmd.legal:hover,
+.cmd.legal:focus-visible {
+  color: var(--fg-dim);
+}
