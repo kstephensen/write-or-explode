@@ -31,6 +31,19 @@ export function findWords(text: string, { singles = false } = {}): WordSpan[] {
 }
 
 /**
+ * Where the sentence holding [start, end) begins and ends: from just after the
+ * previous full stop or line break to its own full stop (included).
+ */
+export function sentenceBounds(text: string, start: number, end: number): { start: number; end: number } {
+  let s = start;
+  while (s > 0 && text[s - 1] !== "\n" && !(/\s/.test(text[s - 1]) && /[.!?]/.test(text[s - 2] ?? ""))) s--;
+  let e = end;
+  while (e < text.length && text[e] !== "\n" && !/[.!?]/.test(text[e])) e++;
+  if (e < text.length && text[e] !== "\n") e++; // keep the full stop
+  return { start: s, end: e };
+}
+
+/**
  * The sentence around [start, end), trimmed to at most `max` characters
  * (with ellipses), for showing a typo in context.
  */
@@ -40,11 +53,7 @@ export function sentenceAround(
   end: number,
   max = 160,
 ): { before: string; word: string; after: string } {
-  let s = start;
-  while (s > 0 && text[s - 1] !== "\n" && !(/\s/.test(text[s - 1]) && /[.!?]/.test(text[s - 2] ?? ""))) s--;
-  let e = end;
-  while (e < text.length && text[e] !== "\n" && !/[.!?]/.test(text[e])) e++;
-  if (e < text.length && text[e] !== "\n") e++; // keep the full stop
+  const { start: s, end: e } = sentenceBounds(text, start, end);
   let before = text.slice(s, start).trimStart();
   let after = text.slice(end, e).trimEnd();
   const room = Math.max(0, max - (end - start));

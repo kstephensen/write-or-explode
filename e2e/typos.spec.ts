@@ -146,3 +146,38 @@ test("fixes a space typed in the wrong place", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expectText(page.locator("#final"), "That's kind of crazy that you think that yo!");
 });
+
+test("clicking the sentence edits it by hand, and skips typos the edit covered", async ({ page }) => {
+  await openWithDraft(page, "What about that personnii latyy? Teh end.");
+  await page.keyboard.press("Alt+KeyS");
+  await expect(sentence(page)).toHaveText("What about that personnii latyy?");
+  await expect(count(page)).toHaveText("1 of 3");
+
+  // Esc while editing cancels and keeps the review open.
+  await sentence(page).click();
+  await expect(sentence(page)).toHaveAttribute("contenteditable", "plaintext-only");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#review")).toBeVisible();
+  await expect(sentence(page)).not.toHaveAttribute("contenteditable", /.*/);
+
+  await sentence(page).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("What about that personality?");
+  await page.keyboard.press("Enter");
+
+  // "latyy" sat inside the edit, so the next card is the one after it.
+  await expect(sentence(page)).toHaveText("Teh end.");
+  await expect(count(page)).toHaveText("3 of 3");
+  await page.keyboard.press("ArrowLeft");
+  await expect(sentence(page)).toHaveText("What about that personnii latyy?");
+  await sentence(page).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("What about that personality?");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter"); // Teh -> The
+
+  await expect(page.locator("#review")).toBeHidden();
+  await expectText(page.locator("#final"), "What about that personality? The end.");
+  await expect(page.locator("#export-msg")).toHaveText("1 fixed · 1 edited by hand.");
+  await expectNoTypos(page);
+});

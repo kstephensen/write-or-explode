@@ -11,5 +11,8 @@
   "routes": [
     { "pattern": "writeorexplode.com", "custom_domain": true },
     { "pattern": "www.writeorexplode.com", "custom_domain": true }
-  ]
+  ],
+  // Branch builds run `wrangler preview`, which needs this block. Empty is enough:
+  // assets stay at the top level, and previews never take over the routes above.
+  "previews": {}
 }
