@@ -1,5 +1,7 @@
 /** localStorage helpers that never throw (private mode, quota, disabled storage). */
 
+import { wordCount } from "./text";
+
 export function readJSON<T>(key: string, fallback: T, storage: Storage = localStorage): T {
   try {
     const raw = storage.getItem(key);
@@ -50,6 +52,8 @@ export interface CompletedDraft {
   /** ISO timestamp */
   completedAt: string;
   elapsedMs: number;
+  /** Words at the moment the challenge ended. Edits on the Done screen don't change it. */
+  words: number;
 }
 
 const DRAFT_KEY = "woe.completedDraft";
@@ -70,6 +74,8 @@ export function loadCompletedDraft(storage?: Storage): CompletedDraft | null {
     title: typeof d.title === "string" ? d.title : "",
     completedAt: typeof d.completedAt === "string" ? d.completedAt : new Date().toISOString(),
     elapsedMs: typeof d.elapsedMs === "number" ? d.elapsedMs : 0,
+    // Drafts saved before this field existed: best guess is the text as it is now.
+    words: typeof d.words === "number" ? d.words : wordCount(d.text),
   };
 }
 

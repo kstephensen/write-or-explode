@@ -49,10 +49,14 @@ describe("completed draft storage", () => {
   it("round-trips and clears", () => {
     localStorage.clear();
     expect(loadCompletedDraft()).toBeNull();
-    saveCompletedDraft({ text: "t", title: "x", completedAt: "2026-12-14T00:00:00Z", elapsedMs: 5 });
-    expect(loadCompletedDraft()).toEqual({ text: "t", title: "x", completedAt: "2026-12-14T00:00:00Z", elapsedMs: 5 });
+    saveCompletedDraft({ text: "t", title: "x", completedAt: "2026-12-14T00:00:00Z", elapsedMs: 5, words: 1 });
+    expect(loadCompletedDraft()).toEqual({ text: "t", title: "x", completedAt: "2026-12-14T00:00:00Z", elapsedMs: 5, words: 1 });
     clearCompletedDraft();
     expect(loadCompletedDraft()).toBeNull();
+  });
+  it("counts the text for drafts saved without a word count", () => {
+    localStorage.setItem("woe.completedDraft", JSON.stringify({ text: "three little words", elapsedMs: 5 }));
+    expect(loadCompletedDraft()?.words).toBe(3);
   });
   it("ignores malformed data", () => {
     localStorage.setItem("woe.completedDraft", JSON.stringify({ nope: 1 }));

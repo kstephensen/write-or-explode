@@ -32,7 +32,7 @@ import type { Checker, Typo } from "./spell/checker";
 import { matchCase } from "./spell/rank";
 import { currentStreak, loadHistory, recordSession, wordsThisWeek } from "./stats";
 import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, readJSON, saveCompletedDraft, writeJSON, type CompletedDraft } from "./storage";
-import { formatDuration, wordCount } from "./text";
+import { formatDuration } from "./text";
 import { goalAmount, LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
 
 export type ScreenName = "setup" | "writing" | "lost" | "complete";
@@ -411,6 +411,7 @@ function win(): void {
     title: session.settings.title,
     completedAt: new Date().toISOString(),
     elapsedMs: session.elapsedMs(),
+    words: session.words(),
   };
   session = null;
   editor.reset(); // the draft now lives in the completion view only
@@ -447,9 +448,10 @@ function showComplete(d: CompletedDraft, opts: { exported: boolean; focusEnd?: b
   if (opts.focusEnd) finalScroll.after();
 }
 
+/** The challenge's result: frozen at the finish, so later edits don't change it. */
 function renderSummary(): void {
   if (!draft) return;
-  const n = wordCount(finalText());
+  const n = draft.words;
   const time = draft.elapsedMs ? ` in ${formatDuration(draft.elapsedMs)}` : "";
   $("#complete-summary").textContent = `${n.toLocaleString()} ${n === 1 ? "word" : "words"}${time}.`;
 }

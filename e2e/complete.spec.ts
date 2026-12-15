@@ -26,6 +26,20 @@ test("reaching a words goal stops the timer and unlocks editing", async ({ page 
   await expectText(final, DRAFT.slice(0, -2) + "X" + DRAFT.slice(-2, -1));
 });
 
+test("the summary keeps the challenge result while the draft is edited", async ({ page }) => {
+  await winWordsGoal(page);
+  const summary = page.locator("#complete-summary");
+  await expect(summary).toContainText("50 words");
+  await caretToEndOf(page.locator("#final"));
+  await page.locator("#final").pressSequentially(" more words after the finish");
+  await expect(summary).toContainText("50 words");
+  // And after a refresh restores the edited draft.
+  page.on("dialog", (d) => void d.accept());
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Done." })).toBeVisible();
+  await expect(summary).toContainText("50 words");
+});
+
 test("reaching a minutes goal completes the session", async ({ page }) => {
   await open(page, { goalType: "minutes", amount: 1, grace: 15 });
   await start(page);
