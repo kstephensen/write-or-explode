@@ -405,6 +405,19 @@ textarea {
   color: var(--fg-faint);
 }
 
+/* After losing: back on the home page, with this beside the name until you start again. */
+.gone-line {
+  margin: 0 0 0 0.4rem;
+  color: rgb(var(--danger-rgb));
+  font-style: italic;
+  animation: fade-in 0.6s ease both;
+}
+
+/* Where #account sits on each screen (app/dom.ts moves it). */
+.account-slot {
+  display: contents;
+}
+
 .legal a {
   color: var(--fg-dim);
   text-decoration: none;
@@ -840,36 +853,6 @@ body.typing * {
   cursor: none !important;
 }
 
-/* ---------- Lost ---------- */
-
-.screen-lost {
-  align-items: center;
-}
-
-.lost {
-  text-align: center;
-  animation: fade-in 0.6s ease both;
-}
-
-.gone {
-  font-size: 2.4rem;
-  margin: 0;
-  color: rgb(var(--danger-rgb));
-}
-
-.lost-detail {
-  color: var(--fg-dim);
-  font-style: italic;
-  margin: 0.4rem 0 2rem;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  justify-content: center;
-}
-
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -971,29 +954,36 @@ body.typing .status {
 
 /* ---------- Complete ---------- */
 
+/* Laid out like the home page: the same top spot (here the defused bomb and the result) over the
+   same column, so finishing changes the page around the draft, not the draft. main.ts passes
+   where the draft was, and done/screen.ts sets the column's top margin to keep it there. */
 .screen-complete {
-  padding-top: max(6vh, 28px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: max(3vh, 20px);
 }
 
-.complete {
-  display: flex;
-  flex-direction: column;
+.done-top {
   animation: fade-in 0.5s ease both;
 }
 
-.complete-head {
-  display: flex;
-  align-items: baseline;
-  gap: 1rem;
+.done-top .brand {
   flex-wrap: wrap;
-  margin-bottom: 1.6rem;
+  align-items: baseline;
+  row-gap: 0.2rem;
+}
+
+.done-top .defused {
+  align-self: center;
 }
 
 .done {
-  font-size: 2.4rem;
-  font-weight: 400;
   margin: 0;
   color: var(--ok);
+  font-size: 1.6rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 
 .complete-summary {
@@ -1002,13 +992,23 @@ body.typing .status {
   font-style: italic;
 }
 
+.complete {
+  display: flex;
+  flex-direction: column;
+  margin-top: max(5vh, 24px);
+}
+
 .spacer {
   flex: 1;
 }
 
+/* The prompt, now the draft's title: same place and size as while writing, brightened. */
 .complete-title {
-  margin: 0 0 0.8rem;
-  font-size: 1.5rem;
+  margin: 0 0 1.2rem;
+  color: var(--fg);
+  font-size: var(--text-size);
+  font-style: italic;
+  line-height: 1.5;
 }
 
 .final {

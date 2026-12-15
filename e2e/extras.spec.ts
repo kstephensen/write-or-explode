@@ -146,8 +146,8 @@ test("a lost session is recorded but adds no words", async ({ page }) => {
   await start(page);
   await editor(page).pressSequentially("gone soon");
   await page.clock.runFor(3500);
-  await page.getByRole("button", { name: "Start again" }).click();
-  await expect(page.locator("#setup-form")).toBeVisible(); // back on the home page
+  await expect(page.locator("#gone-line")).toBeVisible(); // straight back on the home page
+  await expect(page.locator("#setup-form")).toBeVisible();
   await expect(page.locator("#stats")).toHaveText("0 day streak · 0 words this week");
   const history = await page.evaluate(() => JSON.parse(localStorage.getItem("woe.history")!));
   expect(history).toMatchObject([{ won: false, words: 2, goalType: "words", goalAmount: 500 }]);

@@ -19,6 +19,7 @@
         <div class="brand">
           <img class="logo" src="./src/assets/logo.png" width="96" height="96" alt="" />
           <h1>Write or Explode</h1>
+          <p id="gone-line" class="gone-line" role="status" hidden></p>
         </div>
 
         <form id="setup-form" class="config" autocomplete="off" novalidate aria-label="Settings">
@@ -102,32 +103,27 @@
                 <button id="stats" type="button" class="stats"></button>
                 <span id="stats-card" class="bar-pop stats-card" role="group" aria-label="Your writing" hidden></span>
               </span>
-              <div id="account" class="account" hidden></div>
+              <div class="account-slot" data-account-slot>
+                <div id="account" class="account" hidden></div>
+              </div>
             </div>
           </div>
         </div>
       </footer>
     </section>
 
-    <!-- Lost -->
-    <section id="screen-lost" class="screen screen-lost" data-screen="lost" hidden>
-      <div class="column lost">
-        <p class="gone">Gone. Start again.</p>
-        <p id="lost-detail" class="lost-detail"></p>
-        <div class="actions">
-          <button id="btn-restart" type="button" class="btn btn-primary">Start again</button>
-        </div>
-      </div>
-    </section>
-
     <!-- Complete -->
     <section id="screen-complete" class="screen screen-complete" data-screen="complete" hidden>
-      <div class="column complete">
-        <header class="complete-head">
+      <!-- The top spot: where the home page has the logo and settings. The bomb is defused. -->
+      <header class="chrome-top done-top">
+        <div class="brand">
           <img class="defused" src="./src/assets/defused.png" width="41" height="45" alt="" title="Defused." />
           <h2 class="done">Done.</h2>
           <p id="complete-summary" class="complete-summary"></p>
-        </header>
+        </div>
+      </header>
+
+      <div class="column complete">
 
         <p id="complete-title" class="complete-title" hidden></p>
         <div
@@ -176,6 +172,9 @@
               </span>
             </span>
             <button type="button" class="cmd" data-cmd="new"><kbd class="key" data-keys="mod Enter"></kbd> New draft</button>
+            <div class="bar-end">
+              <div class="account-slot" data-account-slot></div>
+            </div>
           </div>
         </div>
       </footer>

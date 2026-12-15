@@ -31,7 +31,7 @@ const writing = createWritingScreen({
   settings: () => setup.settings(),
   onBegin: () => setup.begin(),
   onReady: () => setup.unlock(),
-  onWin: (d) => done.show(d, { exported: false, focusEnd: true }),
+  onWin: (d, anchor) => done.show(d, { exported: false, anchor }),
 });
 const done = createDoneScreen({
   onNewDraft: () => {

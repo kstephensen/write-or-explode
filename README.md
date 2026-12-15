@@ -16,8 +16,8 @@ Write or Explode separates drafting from editing, and it only does the drafting.
 1. **Start:** the home page is the writing page, with the caret already in an empty draft. Just start typing. Above it is a bar of settings, each one click, with a short tooltip on hover: **hardcore** and **hide text**, a **grace** period (3, 5, 10 or 15 s, or any 3–15 s in the pencil field), **minutes** or **words**, a goal (5, 10, 15 or 30 minutes or 250, 500 or 1,000 words, or any 1–180 minutes or 50–5,000 words in the pencil field), and **full screen**. Above the draft is an optional prompt or title (or take a **Random prompt**; Enter goes on to the draft). Along the bottom is a short note on what the app is and how it uses Google, then Privacy and Terms on the left and your streak and account on the right. The first keystroke fades all of that out. Your last settings are remembered.
 2. **Write:** a dark, full-screen page. The clock starts with your first keystroke. Press Enter for a new paragraph, and each paragraph gets a small gap after it, like "space after paragraph" in Word or Docs. The line you're typing stays at a steady height on screen.
 3. **Warning:** after 40% of the grace period with no typing, the text fades toward red. Typing again restores it instantly.
-4. **Lose:** when the grace period runs out, the draft blows up in a short 8-bit explosion (skipped if your system asks for reduced motion) and is deleted. It's held only in memory and can't be recovered. You'll see *Gone. Start again.*
-5. **Win:** at the goal the timer stops and the draft opens for editing, with the caret already in it. A quiet bar along the bottom has the next steps, each with a shortcut that works while you type:
+4. **Lose:** when the grace period runs out, the draft blows up in a short 8-bit explosion (skipped if your system asks for reduced motion) and is deleted. It's held only in memory and can't be recovered. You land straight back on the home page, with *Gone. 42 words, deleted.* beside the name and the caret in an empty draft: start again by typing.
+5. **Win:** at the goal the timer stops and the draft opens for editing, with the caret already in it. The words stay exactly where they were on screen; the page changes around them. The defused bomb takes the logo's place, with *Done.*, the word count, the time and your streak. The prompt brightens into the draft's title. A quiet bar along the bottom has the next steps, each with a shortcut that works while you type, and your account on the right:
 
    | Shortcut (Mac / other) | Action |
    |---|---|
@@ -179,7 +179,7 @@ index.html              all four screens (setup, writing, lost, complete) and th
 src/main.ts             startup: builds the screens, connects them, shows the first one
 src/app/dom.ts          DOM helpers shared by the screens ($, show, reduced motion)
 src/setup/              the home page's settings bar and prompt (screen.ts), settings (defaults, limits, persistence), essay prompts
-src/writing/            the writing and lost screens (screen.ts), and what they use:
+src/writing/            the writing screen, which is also the home page (screen.ts), and what it uses:
                           session.ts    session state: ready → writing → lost | won
                           idleTimer.ts  100 ms idle polling, warning level, timeout
                           hardcore.ts   forward-only rules and the input guard

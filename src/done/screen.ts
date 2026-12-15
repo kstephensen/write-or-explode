@@ -3,11 +3,13 @@
  * download, save to Drive or start a new draft. Owns the draft and whether it's been exported;
  * typos.ts and drive.ts handle those two parts of the bar.
  */
-import { $, show } from "../app/dom";
-import { caretToEnd, plainTextBehaviour, readText, renderText, typewriter } from "../lib/richtext";
+import { visibleHistory } from "../account/sync";
+import { $, show, type DraftAnchor } from "../app/dom";
+import { caretRect, caretToEnd, plainTextBehaviour, readText, renderText, typewriter } from "../lib/richtext";
 import { readJSON, writeJSON } from "../lib/storage";
 import { clearCompletedDraft, saveCompletedDraft, type CompletedDraft } from "./draft";
 import { formatDuration } from "../lib/text";
+import { currentStreak } from "../stats/stats";
 import { CommandBar, isMod, type Command } from "./commandBar";
 import { createDriveActions } from "./drive";
 import { copyText, downloadText, draftFileContent, draftFilename, type DownloadFormat } from "./export";
@@ -20,8 +22,12 @@ export interface DoneScreenDeps {
 }
 
 export interface DoneScreen {
-  /** Show `draft`. `exported`: it's already safe elsewhere. `focusEnd`: scroll to where the writer left off. */
-  show(draft: CompletedDraft, opts: { exported: boolean; focusEnd?: boolean }): void;
+  /**
+   * Show `draft`. `exported`: it's already safe elsewhere. `anchor`: where the draft sat as writing
+   * ended (just finished), so it stays put on screen; without it (a draft restored on load) the
+   * page opens at the top.
+   */
+  show(draft: CompletedDraft, opts: { exported: boolean; anchor?: DraftAnchor }): void;
   /** The Fix typos review is open (it takes the keyboard). */
   reviewOpen(): boolean;
   /** The account spot has settled on who's signed in. */
@@ -45,8 +51,13 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
   /** True once the current text has been exported (copy, download or Drive). */
   let exported = false;
 
-  function showComplete(d: CompletedDraft, opts: { exported: boolean; focusEnd?: boolean }): void {
+  const column = $(".column.complete");
+  /** The streak as of this draft, frozen with its summary. */
+  let streak = 0;
+
+  function showComplete(d: CompletedDraft, opts: { exported: boolean; anchor?: DraftAnchor }): void {
     draft = d;
+    streak = currentStreak(visibleHistory());
     exported = opts.exported;
     if (!exported) saveCompletedDraft(d);
     renderText(finalEl, d.text);
@@ -57,6 +68,8 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
     bar.setConfirming(false);
     setMessage("");
     drive.reset();
+    column.style.marginTop = "";
+    window.scrollTo(0, 0);
     show("complete");
     typos.start();
     // Signed out: load Google's library now, so ⌘⇧S can open its popup straight from the keypress.
@@ -65,8 +78,21 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
     // Editing is the main job here: the caret goes straight into the draft.
     finalEl.focus({ preventScroll: true });
     caretToEnd(finalEl);
-    // Bring the end into view mid-screen, where the writer left off.
-    if (opts.focusEnd) finalScroll.after();
+    if (opts.anchor) keepInPlace(opts.anchor);
+  }
+
+  /**
+   * Put the draft where it was while writing: its first line at the same height (the header above
+   * it is shorter than the home page's settings), and for a long draft the caret's line too, by
+   * scrolling. So finishing changes the page around the words, never the words.
+   */
+  function keepInPlace(anchor: DraftAnchor): void {
+    const shift = anchor.firstLineTop - finalEl.getBoundingClientRect().top;
+    const margin = parseFloat(getComputedStyle(column).marginTop) || 0;
+    column.style.marginTop = `${Math.max(16, margin + shift)}px`;
+    if (anchor.caretTop === null) return;
+    const caret = caretRect(finalEl);
+    if (caret && caret.top > anchor.caretTop + 1) window.scrollBy(0, caret.top - anchor.caretTop);
   }
 
   /** The challenge's result: frozen at the finish, so later edits don't change it. */
@@ -74,7 +100,8 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
     if (!draft) return;
     const n = draft.words;
     const time = draft.elapsedMs ? ` in ${formatDuration(draft.elapsedMs)}` : "";
-    $("#complete-summary").textContent = `${n.toLocaleString()} ${n === 1 ? "word" : "words"}${time}.`;
+    const days = streak > 0 ? ` · ${streak} day streak` : "";
+    $("#complete-summary").textContent = `${n.toLocaleString()} ${n === 1 ? "word" : "words"}${time}${days}`;
   }
 
   function setMessage(content: string | Node, kind: "" | "ok" | "error" = ""): void {

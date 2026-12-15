@@ -40,6 +40,39 @@ test("the summary keeps the challenge result while the draft is edited", async (
   await expect(summary).toContainText("50 words");
 });
 
+/** Top of the caret's line, in viewport px. */
+const caretTop = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => {
+    const sel = getSelection()!;
+    return sel.rangeCount ? (sel.getRangeAt(0).getClientRects()[0]?.top ?? null) : null;
+  });
+
+for (const [name, count, title] of [
+  ["a short draft", 50, "A prompt"],
+  ["a short draft with no prompt", 50, ""],
+  ["a draft longer than the screen", 400, "A prompt"],
+] as const) {
+  test(`finishing keeps ${name} where it was on screen`, async ({ page }) => {
+    await open(page, { goalType: "words", amount: count, grace: 15, title });
+    await start(page);
+    await editor(page).pressSequentially(words(count - 1) + " ");
+    const before = { top: await editor(page).evaluate((e) => e.getBoundingClientRect().top), caret: await caretTop(page) };
+    await editor(page).press("x"); // the last word: done
+    await expect(page.getByRole("heading", { name: "Done." })).toBeVisible();
+    const caret = await caretTop(page);
+    expect(Math.abs(caret! - before.caret!)).toBeLessThanOrEqual(2);
+    if (count === 50) {
+      const top = await page.locator("#final").evaluate((e) => e.getBoundingClientRect().top);
+      expect(Math.abs(top - before.top)).toBeLessThanOrEqual(1);
+    }
+  });
+}
+
+test("the Done summary shows the streak the draft just earned", async ({ page }) => {
+  await winWordsGoal(page);
+  await expect(page.locator("#complete-summary")).toHaveText(/^50 words in \d+:\d\d · 1 day streak$/);
+});
+
 test("reaching a minutes goal completes the session", async ({ page }) => {
   await open(page, { goalType: "minutes", amount: 1, grace: 15 });
   await start(page);
