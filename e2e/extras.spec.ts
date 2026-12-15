@@ -11,6 +11,16 @@ test("Random prompt fills the title from the prompt list and is remembered", asy
   await expect(page.locator("#title")).toHaveValue(title);
 });
 
+test("the start page explains the app and links Privacy and Terms, signed out", async ({ page }) => {
+  await open(page);
+  const about = page.getByRole("region", { name: "About Write or Explode" });
+  await expect(about).toBeVisible();
+  await expect(about).toContainText("Sign in with Google");
+  await expect(about).toContainText("Save to Drive");
+  await expect(about.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+  await expect(about.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
+});
+
 test("the start page shows the settings as one line; Change opens them", async ({ page }) => {
   await open(page, { goalType: "minutes", amount: 15, grace: 5, hardcore: true });
   await expect(page.locator("#settings")).toBeHidden();
