@@ -175,6 +175,18 @@
               <button type="button" class="cmd" data-cmd="download"><kbd class="key" data-keys="mod S"></kbd> Download <span id="fmt-current">.md</span></button>
               <button type="button" class="cmd cmd-small" data-cmd="format" id="fmt-other" title="Download as .txt instead">.txt</button>
             </span>
+            <span id="drive-group" class="cmd-group drive-wrap" hidden>
+              <button type="button" class="cmd" data-cmd="drive" aria-describedby="drive-preview"><kbd class="key" data-keys="mod shift S"></kbd> Save to Drive</button>
+              <span id="drive-preview" class="bar-pop drive-preview" role="group" aria-label="Where Save to Drive puts it" hidden>
+                <span class="pop-head">Saves to</span>
+                <span class="drive-where">
+                  <span class="drive-folder">📁 <span id="drive-folder-name">Write or Explode</span></span>
+                  <a id="drive-open" class="pop-link" target="_blank" rel="noopener" hidden>Open</a>
+                  <button type="button" class="pop-link" data-cmd="drive-folder" id="drive-change" hidden>Change</button>
+                </span>
+                <span id="drive-saved" class="pop-foot"></span>
+              </span>
+            </span>
             <button type="button" class="cmd" data-cmd="new"><kbd class="key" data-keys="mod Enter"></kbd> New draft</button>
           </div>
         </div>
@@ -187,6 +199,7 @@
       <div class="confirm-choices">
         <button type="button" class="choice-row" data-cmd="download-new"><kbd class="key" data-keys="mod S"></kbd><span>Download, then start new</span></button>
         <button type="button" class="choice-row" data-cmd="copy-new"><kbd class="key" data-keys="mod C"></kbd><span>Copy, then start new</span></button>
+        <button type="button" class="choice-row" data-cmd="drive-new" id="drive-new" hidden><kbd class="key" data-keys="mod shift S"></kbd><span>Save to Drive, then start new</span></button>
         <button type="button" class="choice-row choice-danger" data-cmd="discard"><kbd class="key" data-keys="Enter"></kbd><span>Discard this draft</span></button>
       </div>
       <button type="button" class="cmd confirm-stay" data-cmd="stay"><kbd class="key" data-keys="Esc"></kbd> Keep editing</button>

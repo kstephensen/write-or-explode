@@ -10,6 +10,8 @@ export default defineConfig({
     command: "npx vite --port 5174 --strictPort --bypass-lock",
     url: "http://localhost:5174",
     reuseExistingServer: false,
+    // A fake Picker key, so "Choose folder" shows. Beats any real key in .env.local.
+    env: { VITE_GOOGLE_PICKER_API_KEY: "test-picker-key" },
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },

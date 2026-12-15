@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { cmd, expectText } from "./helpers";
 
 /** Open on the Done screen with a finished draft (real clock: the dictionary loads on a timer). */

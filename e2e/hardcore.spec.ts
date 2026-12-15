@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { editor, expectText, open, start } from "./helpers";
 
 const MOD = process.platform === "darwin" ? "Meta" : "Control";

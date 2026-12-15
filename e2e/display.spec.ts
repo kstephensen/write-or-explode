@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { editor, expectText, open, start, words } from "./helpers";
 
 test("progress bar and status line track a words goal", async ({ page }) => {

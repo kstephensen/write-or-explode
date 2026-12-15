@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { draftFileContent, draftFilename } from "../src/export";
+import { draftDocName, draftFileContent, draftFilename, mimeFor } from "../src/export";
 import { clearCompletedDraft, loadCompletedDraft, migrateLegacyKeys, saveCompletedDraft } from "../src/storage";
 
 const date = new Date(2026, 11, 14, 9, 30);
+
+describe("draftDocName", () => {
+  it("is the date and the title, or Draft", () => {
+    const d = new Date(2026, 11, 14, 10);
+    expect(draftDocName("  The Harbor ", d)).toBe("2026-12-14 The Harbor");
+    expect(draftDocName("", d)).toBe("2026-12-14 Draft");
+  });
+});
 
 describe("draftFilename", () => {
   it("uses the date and slugified title", () => {
@@ -27,6 +35,13 @@ describe("draftFileContent", () => {
   });
   it("omits the title line when empty and normalises trailing whitespace", () => {
     expect(draftFileContent("Body\n\n  ", "", "md")).toBe("Body\n");
+  });
+});
+
+describe("mimeFor", () => {
+  it("is text/markdown for .md and text/plain for .txt", () => {
+    expect(mimeFor("md")).toBe("text/markdown");
+    expect(mimeFor("txt")).toBe("text/plain");
   });
 });
 

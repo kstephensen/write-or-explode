@@ -1,10 +1,26 @@
 import "./styles.css";
-import { CommandBar, isMod, type Command, type TypoCounts } from "./commandBar";
+import { CommandBar, isMod, keyLabel, type Command, type TypoCounts } from "./commandBar";
+import {
+  APP_FOLDER_NAME,
+  CLIENT_ID,
+  describeError,
+  DriveError,
+  type DriveFolder,
+  folderLink,
+  GOOGLE_DOC_MIME,
+  isDriveOrigin,
+  loadAppFolderId,
+  loadChosenFolder,
+  moveFile,
+  saveChosenFolder,
+  saveToDrive,
+} from "./drive";
+import { describeGoogleError, DriveAuth, GoogleError, loadGis, pickerKey, pickFolder } from "./google";
 import { Editor } from "./editor";
 import { explode } from "./explosion";
 import { installIcons } from "./icons";
 import { caretOffset, caretRect, caretToEnd, initEditing, rangeFor, setCaret, plainTextBehaviour, readText, renderText, typewriter } from "./richtext";
-import { copyText, downloadText, draftFileContent, draftFilename, type DownloadFormat } from "./export";
+import { copyText, downloadText, draftDocName, draftFileContent, draftFilename, mimeFor, type DownloadFormat } from "./export";
 import { IdleTimer } from "./idleTimer";
 import { fullscreenOnFirstGesture, fullscreenSupported, isFullscreen, onFullscreenChange, toggleFullscreen } from "./fullscreen";
 import { ProgressView } from "./progress";
@@ -372,7 +388,7 @@ const finalScroll = typewriter(finalEl, {
 finalEl.addEventListener("beforeinput", () => finalScroll.before());
 /** The completed draft on screen, or null. */
 let draft: CompletedDraft | null = null;
-/** True once the current text has been exported (copy or download). */
+/** True once the current text has been exported (copy, download or Drive). */
 let exported = false;
 
 function win(): void {
@@ -415,11 +431,15 @@ function showComplete(d: CompletedDraft, opts: { exported: boolean; focusEnd?: b
   bar.setAutoFixes([]);
   bar.setConfirming(false);
   setMessage("");
+  lastSaved = null;
+  renderDrive();
   show("complete");
   typos = { loading: !checker, total: 0, auto: 0 };
   refreshBar();
   if (checker) countTypos();
   else loadSpell().then(countTypos, () => setMessage("Spellcheck couldn’t load.", "error"));
+  // Load Google sign-in now, so ⌘⇧S can open its popup straight from the keypress.
+  if (driveAuth) loadGis().catch(() => {});
   // Editing is the main job here: the caret goes straight into the draft.
   finalEl.focus({ preventScroll: true });
   caretToEnd(finalEl);
@@ -434,8 +454,8 @@ function renderSummary(): void {
   $("#complete-summary").textContent = `${n.toLocaleString()} ${n === 1 ? "word" : "words"}${time}.`;
 }
 
-function setMessage(content: string | Node, kind: "" | "ok" | "error" = ""): void {
-  bar.message(content, kind);
+function setMessage(content: string | Node, kind: "" | "ok" | "error" = "", opts?: { sticky?: boolean }): void {
+  bar.message(content, kind, opts);
 }
 
 /** Mark the current text as exported: it no longer needs the localStorage safety net. */
@@ -690,10 +710,157 @@ function download(): void {
   setMessage(`Downloaded ${name} ✓`, "ok");
 }
 
+// ----- Google Drive -----
+
+const driveAuth = isDriveOrigin(location) ? new DriveAuth(CLIENT_ID) : null;
+const canChooseFolder = pickerKey() !== "";
+const saveKeys = keyLabel("mod shift S");
+let driveBusy = false;
+/** The draft's last Drive save, so its card can say when, and Change can move it. */
+let lastSaved: { fileId: string; folder: DriveFolder; at: Date } | null = null;
+
+function renderDrive(): void {
+  // Where the next save goes. The app's own folder has no link until it's been made.
+  const folder = loadChosenFolder() ?? { id: loadAppFolderId(), name: APP_FOLDER_NAME };
+  bar.setDrive({
+    available: !!driveAuth,
+    busy: driveBusy,
+    canChooseFolder,
+    folderName: folder.name,
+    folderHref: folder.id ? folderLink(folder.id) : null,
+    savedAt: lastSaved?.folder.id === folder.id ? lastSaved.at : null,
+  });
+}
+
+function driveFailure(e: unknown, outcome?: string): string {
+  if (e instanceof GoogleError) return describeGoogleError(e.kind, saveKeys, outcome);
+  if (e instanceof DriveError) {
+    if (e.status === 401) {
+      driveAuth?.invalidate();
+      return describeError(401, saveKeys);
+    }
+    return e.message;
+  }
+  return "Saving to Drive didn’t work. Your draft is still here.";
+}
+
+/**
+ * Upload the same file Download makes. The token is requested before any
+ * await, so the sign-in popup opens inside the click or keypress.
+ */
+function saveDrive(): Promise<boolean> {
+  if (!draft || !driveAuth || driveBusy) return Promise.resolve(false);
+  if (navigator.onLine === false) {
+    setMessage("You’re offline. Download instead.", "error");
+    return Promise.resolve(false);
+  }
+  const text = finalText();
+  const title = draft.title;
+  // Always a Google Doc, made from the Markdown Download makes, so the title becomes its heading.
+  const file = {
+    name: draftDocName(title, new Date(draft.completedAt)),
+    content: draftFileContent(text, title, "md"),
+    mimeType: mimeFor("md"),
+    convertTo: GOOGLE_DOC_MIME,
+  };
+  driveBusy = true;
+  renderDrive();
+  setMessage(driveAuth.hasToken ? "Saving to Drive…" : "Connecting to Google…");
+  return driveAuth
+    .requestToken()
+    .then((token) => {
+      setMessage("Saving to Drive…");
+      return saveToDrive(token, file);
+    })
+    .then(
+      (r) => {
+        // Edits made while it was uploading aren't in Drive yet.
+        if (draft && finalText() === text) markExported();
+        lastSaved = { fileId: r.file.id, folder: r.folder, at: new Date() };
+        setMessage(
+          r.fellBackFrom
+            ? `Couldn’t save to ${r.fellBackFrom.name} (it may be gone, or not shared with Write or Explode), so it’s in 📁 ${APP_FOLDER_NAME} instead ✓`
+            : `Saved to 📁 ${r.folder.name} ✓`,
+          "ok",
+        );
+        return true;
+      },
+      (e: unknown) => {
+        setMessage(driveFailure(e), "error");
+        return false;
+      },
+    )
+    .finally(() => {
+      driveBusy = false;
+      renderDrive();
+    });
+}
+
+/**
+ * Choose the Drive folder drafts save to, with the Google Picker. The file
+ * just saved moves there too, so you don't have to save it again.
+ */
+function chooseFolder(): void {
+  if (!driveAuth || !canChooseFolder || driveBusy) return;
+  if (navigator.onLine === false) {
+    setMessage("You’re offline, so a folder can’t be chosen right now.", "error");
+    return;
+  }
+  driveBusy = true;
+  renderDrive();
+  if (!driveAuth.hasToken) setMessage("Connecting to Google…");
+  driveAuth
+    .requestToken()
+    .then(async (token) => {
+      setMessage("");
+      const folder = await pickFolder(token);
+      const saved = lastSaved;
+      if (!folder) return;
+      if (!saved) {
+        saveChosenFolder(folder);
+        setMessage(`New saves go to 📁 ${folder.name} ✓`, "ok");
+        return;
+      }
+      const moving = saved.folder.id !== folder.id;
+      if (moving) {
+        setMessage(`Moving it to ${folder.name}…`);
+        try {
+          await moveFile(token, saved.fileId, saved.folder.id, folder.id);
+        } catch (e) {
+          if (e instanceof DriveError && e.status === 401) driveAuth.invalidate();
+          setMessage(`Couldn’t move it to ${folder.name}, so it’s still in 📁 ${saved.folder.name}.`, "error");
+          return;
+        }
+        lastSaved = { ...saved, folder };
+      }
+      saveChosenFolder(folder);
+      setMessage(`${moving ? "Moved" : "Saved"} to 📁 ${folder.name} ✓ New saves go here too.`, "ok");
+    })
+    .then(
+      () => {},
+      (e: unknown) => {
+        const msg =
+          e instanceof GoogleError && e.kind === "load" && driveAuth.hasToken
+            ? "Couldn’t open the Drive folder picker. Try again."
+            : driveFailure(e, "no folder was chosen");
+        setMessage(msg, "error");
+      },
+    )
+    .finally(() => {
+      driveBusy = false;
+      renderDrive();
+      if (draft && !$("#screen-complete").hidden) finalEl.focus({ preventScroll: true });
+    });
+}
+
+renderDrive();
+
 // ----- New draft -----
 
 function startNewDraft(): void {
   draft = null;
+  lastSaved = null;
+  renderDrive();
   bar.setConfirming(false);
   clearCompletedDraft();
   // A new piece starts from a blank prompt.
@@ -735,6 +902,18 @@ async function run(cmd: Command): Promise<void> {
       download();
       startNewDraft();
       return;
+    case "drive":
+      void saveDrive();
+      return;
+    case "drive-new": {
+      // Close the card first, so the bar can show how the save went.
+      bar.setConfirming(false);
+      finalEl.focus({ preventScroll: true });
+      if (await saveDrive()) startNewDraft();
+      return;
+    }
+    case "drive-folder":
+      return chooseFolder();
     case "discard":
       return startNewDraft();
     case "stay":
@@ -759,8 +938,12 @@ document.addEventListener(
       e.stopPropagation();
       void run(cmd);
     };
+    const driveKeys = isMod(e) && e.shiftKey && !e.altKey && e.code === "KeyS";
     if (bar.confirming) {
-      if (isMod(e) && e.code === "KeyC") handle("copy-new");
+      if (driveKeys) {
+        if (driveAuth) handle("drive-new");
+        else e.preventDefault();
+      } else if (isMod(e) && e.code === "KeyC") handle("copy-new");
       else if (isMod(e) && e.code === "KeyS") handle("download-new");
       else if (e.key === "Enter" && !isMod(e) && !e.shiftKey && !e.altKey) handle("discard");
       else if (e.key === "Escape") handle("stay");
@@ -768,6 +951,8 @@ document.addEventListener(
     }
     if (e.altKey && !isMod(e) && e.code === "KeyS") {
       handle(e.shiftKey ? "autofix" : "review"); // ⌥S would otherwise type "ß" on a Mac
+    } else if (driveKeys && driveAuth) {
+      handle("drive");
     } else if (isMod(e) && !e.altKey && !e.shiftKey && e.code === "KeyS") {
       handle("download");
     } else if (isMod(e) && !e.altKey && !e.shiftKey && e.code === "KeyC" && nothingSelected()) {

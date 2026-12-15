@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { caretToEndOf, cmd, editor, expectText, open, start, words } from "./helpers";
 
 const DRAFT = words(50);
@@ -93,7 +93,7 @@ test("a new draft with an unexported one asks first, in the bar", async ({ page 
   await cmd(page, "new").click();
   const dialog = page.getByRole("dialog", { name: "Start a new draft?" });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("hasn’t been copied or downloaded");
+  await expect(dialog).toContainText("hasn’t been copied, downloaded or saved to Drive");
   await cmd(page, "stay").click(); // keep editing
   await expect(dialog).toBeHidden();
   await expect(page.locator("#final")).toBeVisible();

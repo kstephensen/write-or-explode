@@ -7,6 +7,11 @@ export function draftFilename(title: string, date: Date, ext: DownloadFormat): s
   return `${isoDate(date)}-${slugify(title) || "draft"}.${ext}`;
 }
 
+/** A Google Doc's name: "YYYY-MM-DD Title", or "YYYY-MM-DD Draft". */
+export function draftDocName(title: string, date: Date): string {
+  return `${isoDate(date)} ${title.trim() || "Draft"}`;
+}
+
 /**
  * Paragraphs are single line breaks in the editor. In files, separate them
  * with a blank line, which Markdown needs to see separate paragraphs and
@@ -50,9 +55,13 @@ export async function copyText(text: string): Promise<void> {
   if (!ok) throw new Error("Copy failed");
 }
 
+/** The file's media type, without a charset. */
+export function mimeFor(format: DownloadFormat): string {
+  return format === "md" ? "text/markdown" : "text/plain";
+}
+
 export function downloadText(content: string, filename: string, format: DownloadFormat): void {
-  const type = format === "md" ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8";
-  const url = URL.createObjectURL(new Blob([content], { type }));
+  const url = URL.createObjectURL(new Blob([content], { type: `${mimeFor(format)};charset=utf-8` }));
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;

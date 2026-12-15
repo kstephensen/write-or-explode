@@ -1,6 +1,6 @@
 /**
  * The Done screen's command bar: a quiet row of keyboard hints along the
- * bottom (fix typos, copy, download, new draft). The step you're on is
+ * bottom (fix typos, copy, download, save to Drive, new draft). The step you're on is
  * highlighted: fixing typos, then exporting, then starting a new draft.
  */
 
@@ -14,7 +14,10 @@ export type Command =
   | "copy-new"
   | "download-new"
   | "discard"
-  | "stay";
+  | "stay"
+  | "drive"
+  | "drive-new"
+  | "drive-folder";
 
 
 /** One change auto-fix would make, shown in the hover preview. */
@@ -24,6 +27,21 @@ export interface AutoFixItem {
   to: string;
   count: number;
   included: boolean;
+}
+
+export interface DriveState {
+  /** Drive works here (a registered origin, not file://). */
+  available: boolean;
+  /** A save or folder pick is in progress. */
+  busy: boolean;
+  /** The build has a Picker key, so the folder can be changed. */
+  canChooseFolder: boolean;
+  /** Where the next save goes. */
+  folderName: string;
+  /** That folder in Drive, once it exists. */
+  folderHref: string | null;
+  /** When this draft was last saved there, if it was. */
+  savedAt: Date | null;
 }
 
 export interface TypoCounts {
@@ -88,7 +106,7 @@ export class CommandBar {
     });
     // Keep focus (and the caret) in the draft when a command is clicked.
     this.root.addEventListener("mousedown", (e) => {
-      if ((e.target as HTMLElement).closest(".cmd")) e.preventDefault();
+      if ((e.target as HTMLElement).closest(".cmd, button.pop-link")) e.preventDefault();
     });
     this.root.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-cmd]");
@@ -152,6 +170,8 @@ export class CommandBar {
       if (!list.contains(e.relatedTarget as Node)) onPeek(null);
     });
 
+    // Hover (or focus) Save to Drive to see where it saves, open that folder, or change it.
+    hoverCard($("#drive-group", this.root), $("#drive-preview", this.root));
     $("#fix-list").addEventListener("change", (e) => {
       const box = e.target as HTMLInputElement;
       if (box.dataset.key) onToggleFix(box.dataset.key, box.checked);
@@ -226,6 +246,30 @@ export class CommandBar {
     note.textContent = t.loading ? "Checking spelling…" : "No typos";
   }
 
+  /** Show or hide Save to Drive, here and in the new-draft card, and fill in its card. */
+  setDrive(d: DriveState): void {
+    $("#drive-group", this.root).hidden = !d.available;
+    $("#drive-new", this.confirmDialog).hidden = !d.available;
+    $("#drive-folder-name", this.root).textContent = d.folderName;
+    const open = $<HTMLAnchorElement>("#drive-open", this.root);
+    open.hidden = !d.folderHref;
+    if (d.folderHref) open.href = d.folderHref;
+    else open.removeAttribute("href");
+    open.setAttribute("aria-label", `Open ${d.folderName} in Google Drive`);
+    const change = $("#drive-change", this.root);
+    change.hidden = !d.canChooseFolder;
+    change.setAttribute("aria-label", "Change the Drive folder");
+    $("#drive-saved", this.root).textContent = d.savedAt
+      ? `This draft was saved here at ${d.savedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+      : "Not saved there yet.";
+    const save = $<HTMLButtonElement>('[data-cmd="drive"]', this.root);
+    save.setAttribute("aria-disabled", String(d.busy));
+    save.classList.toggle("busy", d.busy);
+    $("#confirm-why", this.confirmDialog).textContent = d.available
+      ? "This one hasn’t been copied, downloaded or saved to Drive yet."
+      : "This one hasn’t been copied or downloaded yet.";
+  }
+
   setFormat(format: "md" | "txt"): void {
     $("#fmt-current").textContent = `.${format}`;
     const other = format === "md" ? "txt" : "md";
@@ -239,11 +283,12 @@ export class CommandBar {
    * stay until the next action). ⌘Z still undoes an auto-fix after its
    * message has gone, until you type.
    */
-  message(content: string | Node, kind: "" | "ok" | "error" = ""): void {
+  message(content: string | Node, kind: "" | "ok" | "error" = "", opts: { sticky?: boolean } = {}): void {
     clearTimeout(this.messageTimer);
     this.msg.className = `bar-msg ${kind}`;
     this.msg.replaceChildren(content);
-    if (kind === "ok") {
+    // A message with a link stays until the next action, so there's time to click it.
+    if (kind === "ok" && !opts.sticky) {
       this.messageTimer = setTimeout(() => {
         this.msg.classList.add("fading");
         this.messageTimer = setTimeout(() => this.message(""), 400);
@@ -251,11 +296,11 @@ export class CommandBar {
     }
   }
 
-  /** Build a message from text and key hints: ["Fixed 3 ✓ ", { keys: "mod Z" }, " Undo"]. */
-  static compose(parts: Array<string | { keys: string }>): DocumentFragment {
+  /** Build a message from text, key hints and nodes: ["Fixed 3 ✓ ", { keys: "mod Z" }, " Undo"]. */
+  static compose(parts: Array<string | Node | { keys: string }>): DocumentFragment {
     const f = document.createDocumentFragment();
     for (const p of parts) {
-      if (typeof p === "string") f.append(p);
+      if (typeof p === "string" || p instanceof Node) f.append(p);
       else {
         const k = document.createElement("kbd");
         k.className = "key";
@@ -265,4 +310,39 @@ export class CommandBar {
     }
     return f;
   }
+}
+
+/**
+ * Show `card` while the mouse is over `wrap` or focus is in it. It stays a
+ * moment after the mouse leaves, so it can be reached, and Esc closes it.
+ */
+function hoverCard(wrap: HTMLElement, card: HTMLElement): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let hovering = false;
+  const show = () => {
+    clearTimeout(timer);
+    card.hidden = false;
+  };
+  const hide = (delay: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!hovering && !wrap.contains(document.activeElement)) card.hidden = true;
+    }, delay);
+  };
+  wrap.addEventListener("mouseenter", () => {
+    hovering = true;
+    show();
+  });
+  wrap.addEventListener("mouseleave", () => {
+    hovering = false;
+    hide(250);
+  });
+  wrap.addEventListener("focusin", show);
+  wrap.addEventListener("focusout", () => hide(0));
+  wrap.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !card.hidden) {
+      e.stopPropagation();
+      card.hidden = true;
+    }
+  });
 }

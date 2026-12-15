@@ -1160,6 +1160,11 @@ body.reviewing {
   margin-left: -0.7rem;
 }
 
+.cmd.busy {
+  cursor: progress;
+  opacity: 0.6;
+}
+
 .cmd-n {
   font-variant-numeric: tabular-nums;
 }
@@ -1185,7 +1190,8 @@ body.reviewing {
   display: inline-flex;
 }
 
-.fix-preview {
+.fix-preview,
+.bar-pop {
   position: absolute;
   left: -0.8rem;
   bottom: calc(100% + 0.4rem);
@@ -1206,7 +1212,8 @@ body.reviewing {
 }
 
 /* An invisible bridge, so moving the mouse up from the button doesn't close it. */
-.fix-preview::after {
+.fix-preview::after,
+.bar-pop::after {
   content: "";
   position: absolute;
   left: 0;
@@ -1274,8 +1281,52 @@ body.reviewing {
 }
 
 .fix-head,
-.fix-foot {
+.fix-foot,
+.pop-head,
+.pop-foot {
   color: var(--fg-faint);
+}
+
+/* ----- Save to Drive card ----- */
+
+.drive-wrap {
+  position: relative;
+}
+
+.drive-preview {
+  left: 0;
+}
+
+.drive-where {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8em;
+  font-size: 15px;
+  color: var(--fg);
+}
+
+.drive-folder {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: auto;
+}
+
+.pop-link {
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg-dim);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.pop-link:hover {
+  color: var(--fg);
 }
 
 .bar-msg {
@@ -1295,6 +1346,12 @@ body.reviewing {
 
 .bar-msg.error {
   color: rgb(var(--danger-rgb));
+}
+
+.bar-msg a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .bar-msg .key {
@@ -1391,7 +1448,7 @@ body.reviewing {
 }
 
 .choice-row .key {
-  min-width: 2.6em;
+  min-width: 3.6em; /* fits ⌘⇧S, so the labels line up */
   font-size: 11px;
 }
 

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./test";
 import { editor, expectText, open, start, textOf, words } from "./helpers";
 
 /** Vertical gap in px between the first two paragraphs of an editor. */
