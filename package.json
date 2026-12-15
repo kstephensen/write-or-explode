@@ -11,7 +11,8 @@
     "db:migrate:local": "wrangler d1 migrations apply write-or-explode --local",
     "build": "tsc --noEmit && tsc --noEmit -p worker && vite build",
     "preview": "vite preview",
-    "types": "wrangler types",
+    "types": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false wrangler types",
+    "types:check": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false wrangler types --check",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
