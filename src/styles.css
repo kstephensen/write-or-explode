@@ -437,6 +437,93 @@ input[type="range"] {
   font-weight: 600;
 }
 
+/* Optional sign-in: sits just left of Full screen. Hidden unless the API answers. */
+.account {
+  position: relative;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 28px;
+}
+
+.account-note {
+  color: var(--fg-faint);
+}
+
+.account-error {
+  color: var(--fg-dim);
+}
+
+.account-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex: none;
+  object-fit: cover;
+}
+
+.account-initial {
+  display: inline-grid;
+  place-items: center;
+  background: var(--line);
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Opens upward from the bottom bar. */
+.account-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 48px));
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+}
+
+.account-menu[hidden] {
+  display: none;
+}
+
+.account-menu p {
+  margin: 0 0 0.35rem;
+  color: var(--fg-dim);
+  white-space: normal;
+}
+
+.account-menu strong {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.account-menu .account-status:empty {
+  display: none;
+}
+
+.account-menu .account-status {
+  margin: 0.35rem 0 0;
+}
+
+.account-actions {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.command-bar .cmd.account-danger:hover,
+.command-bar .cmd.account-danger:focus-visible {
+  color: rgb(var(--danger-rgb));
+}
+
 @media (max-width: 560px) {
   .tagline {
     margin-bottom: 2rem;

@@ -27,6 +27,7 @@ function fakeGis(mode: { current: Mode }) {
           };
         },
         hasGrantedAllScopes: (resp, ...scopes) => scopes.every((s) => (resp.scope ?? "").split(" ").includes(s)),
+        initCodeClient: () => ({ requestCode() {} }),
       },
     },
   };
@@ -126,6 +127,17 @@ describe("loadScript", () => {
     expect(c).not.toBe(a);
     (tags()[0] as HTMLScriptElement).onload!(new Event("load"));
     await expect(c).resolves.toBeUndefined();
+  });
+
+  it("waits for a tag another module added, instead of adding a second", async () => {
+    const src = "https://example.test/shared.js";
+    const other = Object.assign(document.createElement("script"), { src });
+    document.head.append(other);
+    const p = loadScript(src);
+    expect(document.head.querySelectorAll(`script[src="${src}"]`)).toHaveLength(1);
+    other.dispatchEvent(new Event("load"));
+    await expect(p).resolves.toBeUndefined();
+    other.remove();
   });
 });
 

@@ -1,18 +1,35 @@
-// Cloudflare Workers config: serves the static build in dist/ (no server code).
+// Cloudflare Workers config: serves the static build in dist/, plus a small API under /api
+// (optional Google sign-in) backed by a D1 database.
 // Deploys run from Cloudflare's GitHub integration on every push to main.
-// Forking? Change "name" and "routes" to your own, or remove "routes" to use *.workers.dev.
+// Forking? Change "name" and "routes" to your own, or remove "routes" to use *.workers.dev,
+// and create your own D1 database (`npx wrangler d1 create <name>`) for "d1_databases".
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "write-or-explode",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-14",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    // Only /api runs the Worker first. Everything else is served straight from dist/.
+    "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "write-or-explode",
+      "database_id": "3b08b4aa-80ca-4dbd-9f6b-478f0b0925c0",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Worker logs in the dashboard. The Worker never logs tokens or cookies.
+  "observability": { "enabled": true },
   "routes": [
     { "pattern": "writeorexplode.com", "custom_domain": true },
     { "pattern": "www.writeorexplode.com", "custom_domain": true }
   ],
-  // Branch builds run `wrangler preview`, which needs this block. Empty is enough:
-  // assets stay at the top level, and previews never take over the routes above.
+  // Branch builds run `wrangler preview`, which needs this block. Previews don't inherit
+  // top-level bindings, so a preview has no DB and never touches production data: /api answers
+  // 503 there and the app hides sign-in. Expect a "missing bindings" warning in branch builds.
+  // Assets stay at the top level, and previews never take over the routes above.
   "previews": {}
 }

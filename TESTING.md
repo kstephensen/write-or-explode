@@ -129,6 +129,27 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 - [ ] Raspberry Pi kiosk (`http://localhost:5173/?fullscreen=1`): Google's window opens, closes itself after you allow access, and the save works.
 - [ ] After the deploy, on https://writeorexplode.com: the first two checks and the folder check.
 
+## 9. Accounts (optional sign-in)
+
+**Setup:** put the Google client secret in `.dev.vars` (see `.dev.vars.example`), then `npm run dev:api` (builds, sets up the local database, serves http://localhost:8787). For hot reload, also run `npm run dev` and use http://localhost:5173. Use `localhost`, not `127.0.0.1`.
+
+- [ ] Open http://localhost:8787. The start page's bottom bar shows a plain **Sign in**, styled like Full screen next to it. DevTools → Network shows nothing from Google until you hover or tab to it.
+- [ ] Click **Sign in**. Google's account picker opens in a popup and asks only for your name, email and picture. Choose an account: your avatar and first name replace the button. Refresh: still signed in.
+- [ ] Close Google's popup without choosing: just the **Sign in** button again, no message.
+- [ ] The same works at http://localhost:5173 with `npm run dev` running alongside.
+- [ ] Click your name. The menu says *Signed in as* your email. **Esc** or a click outside closes it.
+- [ ] **Sign out**: the button comes back. Refresh: still signed out.
+- [ ] Sign in again, then **Delete account…**: a card asks *Delete your account?* **Cancel** keeps it. **Delete account** shows *Account deleted.*, then the button. `npx wrangler d1 execute write-or-explode --local --command "select count(*) from users"` is 0. Your streak and words on the start page haven't changed.
+- [ ] Enter with focus on your name starts writing (like everywhere else on the start page); the account spot isn't on the writing screen.
+- [ ] Safari on localhost: sign in works and survives a refresh.
+- [ ] `npm run dev` on its own (no Worker): no account spot, and everything else works.
+- [ ] `dist/index.html` opened from disk: no account spot, and the Network tab shows no requests to `/api` or Google.
+- [ ] Offline (DevTools → Network → Offline), reload: no account spot, and writing works.
+- [ ] Pi: `npm run preview` + kiosk: no account spot.
+- [ ] After deploy, on https://writeorexplode.com and https://www.writeorexplode.com: sign in works. DevTools → Application → Cookies shows `__Host-woe_session`, HttpOnly, Secure, SameSite Lax.
+- [ ] After deploy, sign in with a Google account that isn't a listed test user of the OAuth app. It works (basic profile sign-in isn't limited to test users).
+- [ ] A branch preview URL shows no account spot.
+
 ## Extras
 
 - [ ] **Random prompt** fills the title with a prompt, and repeated clicks give different prompts.

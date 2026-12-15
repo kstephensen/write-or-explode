@@ -48,13 +48,26 @@ interface PickerBuilder {
   build(): { setVisible(on: boolean): void; dispose?(): void };
 }
 
-interface GoogleOAuth2 {
+export interface CodeResponse {
+  code?: string;
+  error?: string;
+}
+
+/** The parts of google.accounts.oauth2 used here: Drive's token client and sign-in's code client. */
+export interface GoogleOAuth2 {
   initTokenClient(config: {
     client_id: string;
     scope: string;
     callback: (resp: TokenResponse) => void;
     error_callback?: (err: { type: string; message?: string }) => void;
   }): TokenClient;
+  initCodeClient(config: {
+    client_id: string;
+    scope: string;
+    ux_mode: "popup";
+    callback: (resp: CodeResponse) => void;
+    error_callback?: (err: { type: string; message?: string }) => void;
+  }): { requestCode(): void };
   hasGrantedAllScopes(resp: TokenResponse, ...scopes: string[]): boolean;
 }
 
@@ -84,6 +97,24 @@ const loading = new Map<string, { tag: HTMLScriptElement; done: Promise<void> }>
 export function loadScript(src: string): Promise<void> {
   const known = loading.get(src);
   if (known?.tag.isConnected) return known.done;
+  // A tag we didn't add (another copy of the app's code, a test) may be loading it already.
+  // Callers check for the loaded API before calling this, so a tag found here hasn't finished.
+  const other = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
+  if (other) {
+    const done = new Promise<void>((resolve, reject) => {
+      other.addEventListener("load", () => resolve(), { once: true });
+      other.addEventListener(
+        "error",
+        () => {
+          loading.delete(src);
+          reject(new GoogleError("load"));
+        },
+        { once: true },
+      );
+    });
+    loading.set(src, { tag: other, done });
+    return done;
+  }
   const s = document.createElement("script");
   const done = new Promise<void>((resolve, reject) => {
     s.src = src;
@@ -104,6 +135,14 @@ export function loadScript(src: string): Promise<void> {
 export function loadGis(): Promise<void> {
   if (window.google?.accounts?.oauth2) return Promise.resolve();
   return loadScript(GIS_SRC);
+}
+
+/** Google's OAuth library, loaded if needed. Rejects with GoogleError("load"). */
+export async function loadOAuth2(): Promise<GoogleOAuth2> {
+  await loadGis();
+  const oauth2 = window.google?.accounts?.oauth2;
+  if (!oauth2) throw new GoogleError("load");
+  return oauth2;
 }
 
 // ---------- Errors ----------
