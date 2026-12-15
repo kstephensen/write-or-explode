@@ -2,6 +2,7 @@
  * Synced runs: GET /api/runs (this person's runs, incremental and paged) and POST /api/runs
  * (a batch upsert). The browser keeps the history; this is the copy that follows the account.
  */
+import type { RunsPage, RunsPostResponse } from "../shared/api";
 import { RUN_ID, RUN_LIMITS, validateRun, type RunWire } from "../shared/runs";
 import { withUser } from "./auth";
 import { error, json, readJson } from "./http";
@@ -67,7 +68,8 @@ export const getRuns = withUser(async ({ url, db, now }, { user }) => {
   const page = rows.slice(0, limit);
   const last = page.at(-1);
   const next = rows.length > limit && last ? `${last.created_at}.${last.id}` : null;
-  return json({ runs: page.map(toWire), next, serverTime: now, epoch: user.created_at });
+  const body: RunsPage = { runs: page.map(toWire), next, serverTime: now, epoch: user.created_at };
+  return json(body);
 });
 
 /**
@@ -115,5 +117,6 @@ export const postRuns = withUser(async ({ request, db, deps, now }, { user }) =>
     );
     inserted = results.reduce((sum, r) => sum + (r.meta.changes ?? 0), 0);
   }
-  return json({ inserted, rejected });
+  const reply: RunsPostResponse = { inserted, rejected };
+  return json(reply);
 });

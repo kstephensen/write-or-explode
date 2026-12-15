@@ -5,8 +5,11 @@
  * Google and the API answers. So file://, offline, `vite dev` without the Worker, the Pi and
  * branch previews all look exactly as before.
  */
+import { API_PATHS, type MeResponse } from "../../shared/api";
 import { AUTH_RESULTS, AUTH_START_PATH, DRIVE_RESULTS, SIGN_IN_ORIGINS, type AuthResult, type DriveResult } from "../../shared/google";
+import { createApi, isSignedOut } from "../lib/api";
 
+/** The signed-in person, checked: GET /api/me's user (MeResponse), with bad fields dropped. */
 export interface AccountUser {
   name: string | null;
   email: string;
@@ -21,6 +24,10 @@ export type MeResult = { status: "signedIn"; user: AccountUser } | { status: "si
 
 type Fetch = typeof fetch;
 
+/**
+ * /api/me gives up sooner than other calls (API_TIMEOUT_MS): it runs on every page load and
+ * decides whether the account spot shows at all, so a slow answer shouldn't hold that up.
+ */
 const ME_TIMEOUT_MS = 5000;
 
 /** Sign-in only works on origins registered with Google. In `vite dev`, any localhost port is let through for testing. */
@@ -31,7 +38,8 @@ export function accountsAvailable(loc: Pick<Location, "protocol" | "origin" | "h
 }
 
 export function parseUser(value: unknown): AccountUser | null {
-  const u = (value as { user?: unknown } | null)?.user as Record<string, unknown> | undefined;
+  // Shaped like MeResponse, but checked field by field: it came over the network.
+  const u = (value as Partial<MeResponse> | null | undefined)?.user as Record<string, unknown> | undefined;
   if (!u || typeof u !== "object" || typeof u.email !== "string") return null;
   if (typeof u.tag !== "string" || !/^[0-9a-f]{16}$/.test(u.tag)) return null;
   return {
@@ -89,39 +97,24 @@ export function authReturned(): AuthReturn {
   return (authReturn ??= readAuthReturn());
 }
 
-async function readJson(res: Response): Promise<unknown> {
-  if (!(res.headers.get("Content-Type") ?? "").includes("application/json")) return undefined;
-  try {
-    return await res.json();
-  } catch {
-    return undefined;
-  }
-}
-
 /** GET /api/me. Anything that isn't a clear answer from our API counts as "unavailable". */
 export async function fetchMe(fetchImpl: Fetch = fetch, timeoutMs = ME_TIMEOUT_MS): Promise<MeResult> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetchImpl("/api/me", { credentials: "same-origin", headers: { Accept: "application/json" }, signal: ctrl.signal });
-    const body = await readJson(res);
+    const res = await createApi(fetchImpl).request("GET", API_PATHS.me, { timeoutMs });
     if (res.status === 200) {
-      const user = parseUser(body);
+      const user = parseUser(res.body);
       return user ? { status: "signedIn", user } : { status: "unavailable" };
     }
-    if (res.status === 401 && (body as { error?: unknown } | undefined)?.error === "signed_out") return { status: "signedOut" };
-    return { status: "unavailable" };
+    return isSignedOut(res) ? { status: "signedOut" } : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
-async function send(method: "DELETE", path: string, fetchImpl: Fetch): Promise<boolean> {
+/** Sign out, delete the account, disconnect Drive: true if the API said it was done. */
+async function send(path: string, fetchImpl: Fetch): Promise<boolean> {
   try {
-    const res = await fetchImpl(path, { method, credentials: "same-origin", headers: { Accept: "application/json" } });
-    return res.ok;
+    return (await createApi(fetchImpl).request("DELETE", path)).ok;
   } catch {
     return false;
   }
@@ -311,7 +304,7 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
       });
       yes.addEventListener("click", async () => {
         yes.disabled = no.disabled = true;
-        if (await send("DELETE", "/api/me", fetchImpl)) {
+        if (await send(API_PATHS.me, fetchImpl)) {
           close();
           showNote("Account deleted.");
           setUser(null);
@@ -354,7 +347,7 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
     toggle.addEventListener("click", (e) => (menu.hidden ? open(e.detail === 0) : close()));
     signOutBtn.addEventListener("click", async () => {
       signOutBtn.disabled = true;
-      if (await send("DELETE", "/api/session", fetchImpl)) {
+      if (await send(API_PATHS.session, fetchImpl)) {
         close();
         showSignedOut();
       } else {
@@ -364,7 +357,7 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
     });
     disconnectBtn.addEventListener("click", async () => {
       disconnectBtn.disabled = true;
-      const ok = await send("DELETE", "/api/drive", fetchImpl);
+      const ok = await send(API_PATHS.drive, fetchImpl);
       disconnectBtn.disabled = false;
       if (ok) {
         setDriveConnected(false);

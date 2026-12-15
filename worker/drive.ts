@@ -3,6 +3,7 @@
  * crypto.ts) and hands the browser short-lived drive.file access tokens, so Save to Drive never
  * opens a Google window. The refresh token never leaves the Worker.
  */
+import type { DriveTokenResponse } from "../shared/api";
 import { withUser } from "./auth";
 import type { Handler } from "./context";
 import { driveKey, open, seal } from "./crypto";
@@ -69,7 +70,8 @@ export const driveToken: Handler = withUser(async ({ env, db, deps }, { user }) 
   if (!refresh) return error(409, "drive_not_connected");
   try {
     const t = await refreshAccessToken(refresh, secret, deps.googleFetch);
-    return json({ access_token: t.accessToken, expires_in: t.expiresIn });
+    const body: DriveTokenResponse = { access_token: t.accessToken, expires_in: t.expiresIn };
+    return json(body);
   } catch (e) {
     if (!(e instanceof DriveTokenError)) throw e;
     if (e.code === "revoked") {

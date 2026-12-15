@@ -14,6 +14,7 @@ import {
   signInUrl,
   type AccountUser,
 } from "../src/account/account";
+import { API_TIMEOUT_MS } from "../src/lib/api";
 
 const loc = (url: string) => {
   const u = new URL(url);
@@ -252,5 +253,29 @@ describe("the account spot", () => {
     await recheckAccount();
     expect(currentUser()).toBeNull();
     expect(signInButton().textContent).toBe("Sign in");
+  });
+  it("Sign out gives up after the API timeout and says so, instead of hanging", async () => {
+    await initAccount(
+      root,
+      opts(async (input, init) => {
+        if (String(input) === "/api/me") return reply(200, { user: ada });
+        // Never answers: only the timeout's abort ends it, as with a real fetch.
+        return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+      }),
+    );
+    vi.useFakeTimers();
+    try {
+      (root.querySelector(".account-button") as HTMLButtonElement).click();
+      const signOut = [...root.querySelectorAll("button")].find((b) => b.textContent === "Sign out")!;
+      signOut.click();
+      await vi.advanceTimersByTimeAsync(API_TIMEOUT_MS - 1);
+      expect(signOut.disabled).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(signOut.disabled).toBe(false);
+      expect(root.querySelector(".account-status")!.textContent).toBe("Couldn't sign out. Try again.");
+      expect(currentUser()).toMatchObject({ tag: ada.tag });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

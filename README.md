@@ -198,12 +198,14 @@ src/drive/              Google Drive: REST calls, chosen folder, app folder fall
                         tokens from the Worker or Google's popup, and the folder Picker (auth.ts)
 src/account/            optional sign-in: the account spot (account.ts) and stats sync (sync.ts)
 src/stats/              history, streak, weekly words (stats.ts); run ids (ids.ts)
-src/lib/                shared helpers: every localStorage/sessionStorage key (keys.ts), safe localStorage
-                        reads and writes (storage.ts), paragraph editor and caret (richtext.ts), text,
-                        fullscreen, favicons (icons.ts, inlined so the build stays one file)
+src/lib/                shared helpers: the /api client, one timeout for every call (api.ts), every
+                        localStorage/sessionStorage key (keys.ts), safe localStorage reads and writes
+                        (storage.ts), paragraph editor and caret (richtext.ts), text, fullscreen,
+                        favicons (icons.ts, inlined so the build stays one file)
 src/assets/             logo (96×96, shown at 2×), defused bomb, favicons
 shared/google.ts        Google client ID and sign-in origins (used by the app and the Worker)
 shared/runs.ts          the synced run format, its limits and validation (used by the app and the Worker)
+shared/api.ts           the /api contract: paths, response shapes, error codes (used by the app and the Worker)
 worker/                 the Worker: /api routes, sign-in with Google (oauth.ts), sessions, accounts, runs, Drive tokens (drive.ts, crypto.ts); tests in worker/test
 migrations/             D1 database schema (SQL migrations)
 tests/                  unit tests (Vitest)

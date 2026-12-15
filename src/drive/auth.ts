@@ -6,7 +6,9 @@
  *
  * The token lives in memory only, until it expires or the page reloads.
  */
+import { API_PATHS, type DriveTokenResponse } from "../../shared/api";
 import { APP_ID, DRIVE_SCOPE, type DriveFolder } from "./api";
+import { createApi, type Api, type ApiResult } from "../lib/api";
 
 export const GIS_SRC = "https://accounts.google.com/gsi/client";
 export const GAPI_SRC = "https://apis.google.com/js/api.js";
@@ -174,8 +176,6 @@ export interface DriveAuthOptions {
   fetch?: typeof fetch;
 }
 
-const SERVER_TOKEN_TIMEOUT_MS = 10_000;
-
 /**
  * A drive.file access token. Signed in, it comes from the Worker, which keeps Google's refresh
  * token: no Google window, on any device. Signed out, it's a GIS token client: call
@@ -188,14 +188,14 @@ export class DriveAuth {
   private granted = false;
   private pending: { resolve: (t: string) => void; reject: (e: Error) => void } | null = null;
   private readonly account: () => { drive: boolean } | null;
-  private readonly fetchImpl: typeof fetch;
+  private readonly api: Api;
 
   constructor(
     private readonly clientId: string,
     opts: DriveAuthOptions = {},
   ) {
     this.account = opts.account ?? (() => null);
-    this.fetchImpl = opts.fetch ?? ((input, init) => fetch(input, init));
+    this.api = createApi(opts.fetch);
   }
 
   /** True when a token is in hand, so saving needs no popup. */
@@ -229,21 +229,16 @@ export class DriveAuth {
 
   /** POST /api/drive/token. 409: Drive isn't connected. 401: the session ended. */
   private async fromServer(): Promise<string> {
-    let res: Response;
+    let res: ApiResult;
     try {
-      res = await this.fetchImpl("/api/drive/token", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: "{}",
-        signal: AbortSignal.timeout(SERVER_TOKEN_TIMEOUT_MS),
-      });
+      res = await this.api.request("POST", API_PATHS.driveToken, { body: {} });
     } catch {
       throw new GoogleError("load");
     }
     if (res.status === 409) throw new GoogleError("connect");
     if (res.status === 401) throw new GoogleError("signedOut");
-    const body = (await res.json().catch(() => null)) as { access_token?: unknown; expires_in?: unknown } | null;
+    // Shaped like DriveTokenResponse, but checked: it came over the network.
+    const body = res.body as Partial<Record<keyof DriveTokenResponse, unknown>> | undefined;
     if (!res.ok || typeof body?.access_token !== "string") throw new GoogleError("load");
     const ttl = Number(body.expires_in ?? 3600) * 1000;
     this.token = { value: body.access_token, expiresAt: Date.now() + (Number.isFinite(ttl) && ttl > 0 ? ttl : 3_600_000) };
