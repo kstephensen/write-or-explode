@@ -35,6 +35,9 @@ export interface TypoCounts {
   auto: number;
 }
 
+/** How long a confirmation ("Copied ✓", "Fixed 3 typos ✓ …") stays in the bar. */
+export const MESSAGE_MS = 6000;
+
 export const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 const KEY_NAMES: Record<string, [mac: string, other: string]> = {
@@ -72,6 +75,9 @@ export class CommandBar {
   private _confirming = false;
 
   private previewTimer: ReturnType<typeof setTimeout> | undefined;
+  private messageTimer: ReturnType<typeof setTimeout> | undefined;
+  private hovering = false;
+  private showPreview: () => void = () => {};
 
   constructor(run: (cmd: Command) => void, onToggleFix: (key: string, included: boolean) => void) {
     this.root.querySelectorAll<HTMLElement>("kbd[data-keys]").forEach((k) => {
@@ -96,11 +102,18 @@ export class CommandBar {
     const hidePreview = (delay: number) => {
       clearTimeout(this.previewTimer);
       this.previewTimer = setTimeout(() => {
-        if (!wrap.matches(":hover") && !wrap.contains(document.activeElement)) preview.hidden = true;
+        if (!this.hovering && !wrap.contains(document.activeElement)) preview.hidden = true;
       }, delay);
     };
-    wrap.addEventListener("mouseenter", showPreview);
-    wrap.addEventListener("mouseleave", () => hidePreview(250));
+    this.showPreview = showPreview;
+    wrap.addEventListener("mouseenter", () => {
+      this.hovering = true;
+      showPreview();
+    });
+    wrap.addEventListener("mouseleave", () => {
+      this.hovering = false;
+      hidePreview(250);
+    });
     wrap.addEventListener("focusin", showPreview);
     wrap.addEventListener("focusout", () => hidePreview(0));
     wrap.addEventListener("keydown", (e) => {
@@ -150,6 +163,7 @@ export class CommandBar {
       );
     }
     if (!items.length) $("#fix-preview").hidden = true;
+    else if (this.hovering) this.showPreview();
   }
 
   get confirming(): boolean {
@@ -195,9 +209,21 @@ export class CommandBar {
     });
   }
 
+  /**
+   * Show a status line. Confirmations fade away after `MESSAGE_MS` (errors
+   * stay until the next action). ⌘Z still undoes an auto-fix after its
+   * message has gone, until you type.
+   */
   message(content: string | Node, kind: "" | "ok" | "error" = ""): void {
+    clearTimeout(this.messageTimer);
     this.msg.className = `bar-msg ${kind}`;
     this.msg.replaceChildren(content);
+    if (kind === "ok") {
+      this.messageTimer = setTimeout(() => {
+        this.msg.classList.add("fading");
+        this.messageTimer = setTimeout(() => this.message(""), 400);
+      }, MESSAGE_MS);
+    }
   }
 
   /** Build a message from text and key hints: ["Fixed 3 ✓ ", { keys: "mod Z" }, " Undo"]. */

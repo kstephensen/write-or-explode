@@ -904,6 +904,18 @@ body.reviewing {
   gap: 0.3rem 1rem;
 }
 
+/* Room for "Auto-fix 12  Review 12", so the items after it don't jump when
+   the spelling check finishes ("Checking spelling…" -> counts). */
+#cmd-typos {
+  min-width: 15.5rem;
+}
+
+@media (max-width: 560px) {
+  #cmd-typos {
+    min-width: 0;
+  }
+}
+
 .cmd {
   display: inline-flex;
   align-items: center;
@@ -1064,6 +1076,11 @@ body.reviewing {
 
 .bar-msg.ok {
   color: var(--ok);
+}
+
+.bar-msg.fading {
+  opacity: 0;
+  transition: opacity 400ms ease;
 }
 
 .bar-msg.error {

@@ -148,3 +148,18 @@ test("typing after an auto-fix drops the undo offer", async ({ page }) => {
   await page.keyboard.type("!");
   await expect(msg(page)).toHaveText("");
 });
+
+test("confirmations fade from the bar after a few seconds", async ({ page }) => {
+  await page.clock.install();
+  await openWithDraft(page, TYPOS);
+  await expect(page.locator("#n-auto")).toHaveText("2");
+  await page.keyboard.press("Alt+Shift+KeyS");
+  await expect(msg(page)).toContainText("Fixed 2 typos ✓");
+  await page.clock.runFor(5000);
+  await expect(msg(page)).toContainText("Fixed 2 typos ✓"); // still there to act on
+  await page.clock.runFor(1500);
+  await expect(msg(page)).toHaveText("");
+  // ⌘Z still undoes it, until you type.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expectText(page.locator("#final"), TYPOS);
+});
