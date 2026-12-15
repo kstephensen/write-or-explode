@@ -106,6 +106,116 @@ export function wordsThisWeek(history: SessionRecord[], now: Date = new Date()):
     .reduce((sum, r) => sum + (r.words || 0), 0);
 }
 
+/** One day's runs: words kept (from finished drafts), and how many drafts were finished or exploded. */
+export interface DayTotal {
+  words: number;
+  finished: number;
+  exploded: number;
+}
+
+/** Every day with at least one run, by the writer's local date. */
+export function dailyTotals(history: SessionRecord[]): Map<string, DayTotal> {
+  const days = new Map<string, DayTotal>();
+  for (const r of history) {
+    const key = runDay(r);
+    const t = days.get(key) ?? { words: 0, finished: 0, exploded: 0 };
+    if (r.won) {
+      t.words += r.words || 0;
+      t.finished++;
+    } else t.exploded++;
+    days.set(key, t);
+  }
+  return days;
+}
+
+/** The local date for a YYYY-MM-DD day, at midnight. */
+function parseDay(day: string): Date {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** The most consecutive local days with at least one finished draft, ever. */
+export function longestStreak(history: SessionRecord[]): number {
+  const days = [...new Set(history.filter((r) => r.won).map(runDay))].sort();
+  let best = 0;
+  let run = 0;
+  let prev = "";
+  for (const day of days) {
+    run = prev && isoDate(addDays(parseDay(prev), 1)) === day ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = day;
+  }
+  return best;
+}
+
+/** Shade steps for a day's words kept: 0, then under 250, 500, 1,000, and 1,000 or more (250 words is about a page). */
+export const LEVELS = [250, 500, 1000] as const;
+
+export function level(words: number): 0 | 1 | 2 | 3 | 4 {
+  if (words <= 0) return 0;
+  const i = LEVELS.findIndex((n) => words < n);
+  return (i === -1 ? 4 : i + 1) as 1 | 2 | 3 | 4;
+}
+
+export interface ChartCell extends DayTotal {
+  /** YYYY-MM-DD */
+  day: string;
+  level: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface ChartData {
+  /** Oldest first. Each week runs Monday to Sunday; the last one stops at today. */
+  weeks: ChartCell[][];
+  /** A month's short name over the first week that starts in it. */
+  months: { week: number; label: string }[];
+  today: string;
+  currentStreak: number;
+  longestStreak: number;
+  /** Totals over the weeks shown. */
+  words: number;
+  finished: number;
+  exploded: number;
+  /** The day with the most words kept in the weeks shown, if any. */
+  best: { day: string; words: number } | null;
+}
+
+/** Everything the streak card shows: the last `weeks` weeks, ending with this one. */
+export function chartData(history: SessionRecord[], now: Date = new Date(), weeks = 26): ChartData {
+  const totals = dailyTotals(history);
+  const today = isoDate(now);
+  const start = addDays(startOfWeek(now), -7 * (weeks - 1));
+  const data: ChartData = {
+    weeks: [],
+    months: [],
+    today,
+    currentStreak: currentStreak(history, now),
+    longestStreak: longestStreak(history),
+    words: 0,
+    finished: 0,
+    exploded: 0,
+    best: null,
+  };
+  for (let w = 0; w < weeks; w++) {
+    const monday = addDays(start, 7 * w);
+    if (w > 0 && monday.getMonth() !== addDays(monday, -7).getMonth()) {
+      data.months.push({ week: w, label: monday.toLocaleDateString(undefined, { month: "short" }) });
+    }
+    const week: ChartCell[] = [];
+    for (let d = 0; d < 7; d++) {
+      const day = isoDate(addDays(monday, d));
+      if (day > today) break;
+      const t = totals.get(day) ?? { words: 0, finished: 0, exploded: 0 };
+      week.push({ day, ...t, level: level(t.words) });
+      data.words += t.words;
+      data.finished += t.finished;
+      data.exploded += t.exploded;
+      if (t.words > 0 && (!data.best || t.words > data.best.words)) data.best = { day, words: t.words };
+    }
+    data.weeks.push(week);
+  }
+  return data;
+}
+
 /** A run as it comes from the account (shared/runs.ts RunWire). */
 type RemoteRun = Pick<SessionRecord, "id" | "date" | "localDate" | "goalType" | "goalAmount" | "words" | "won">;
 

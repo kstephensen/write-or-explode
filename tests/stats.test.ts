@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { newId, stableId } from "../src/stats/ids";
-import { currentStreak, loadHistory, MAX_RECORDS, recordSession, saveHistory, startOfWeek, wordsThisWeek, type SessionRecord } from "../src/stats/stats";
+import { chartData, currentStreak, dailyTotals, level, loadHistory, longestStreak, MAX_RECORDS, recordSession, saveHistory, startOfWeek, wordsThisWeek, type SessionRecord } from "../src/stats/stats";
 import { isoDate } from "../src/lib/text";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -143,5 +143,57 @@ describe("ids", () => {
     expect(stableId("a|b")).not.toBe(stableId("a|c"));
     expect(stableId("a|b")).toMatch(UUID);
     expect(stableId("a|b")[14]).toBe("8");
+  });
+});
+
+describe("dailyTotals", () => {
+  it("keeps words from finished drafts and counts exploded ones apart, by local date", () => {
+    const elsewhere = { ...rec(day(0, 1), true, 40), localDate: isoDate(day(-1)) };
+    const t = dailyTotals([rec(day(0, 9), true, 300), rec(day(0, 11), false, 80), rec(day(0, 12), true, 200), elsewhere]);
+    expect(t.get(isoDate(day(0)))).toEqual({ words: 500, finished: 2, exploded: 1 });
+    expect(t.get(isoDate(day(-1)))).toEqual({ words: 40, finished: 1, exploded: 0 });
+  });
+});
+
+describe("longestStreak", () => {
+  it("is 0 with no finished drafts", () => {
+    expect(longestStreak([rec(day(0), false)])).toBe(0);
+  });
+  it("finds the longest run of days, even an old one", () => {
+    const h = [-20, -19, -18, -17, -10, -9, -1, 0].map((o) => rec(day(o), true));
+    expect(longestStreak([...h, rec(day(-16), false)])).toBe(4);
+  });
+  it("runs across a month end", () => {
+    const h = [new Date(2026, 10, 29), new Date(2026, 10, 30), new Date(2026, 11, 1)].map((d) => rec(d, true));
+    expect(longestStreak(h)).toBe(3);
+  });
+});
+
+describe("level", () => {
+  it("steps at 250, 500 and 1,000 words", () => {
+    expect([0, 1, 249, 250, 499, 500, 999, 1000, 5000].map(level)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4]);
+  });
+});
+
+describe("chartData", () => {
+  const h = [rec(day(0), true, 300), rec(day(-1), true, 1200), rec(day(-1), false), rec(day(-3), false), rec(day(-400), true, 9000)];
+  const data = chartData(h, now);
+
+  it("has 26 weeks, Monday first, stopping at today", () => {
+    expect(data.weeks).toHaveLength(26);
+    expect(data.weeks[0][0].day).toBe("2026-06-22"); // a Monday, 25 weeks before Mon 14 Dec
+    expect(data.weeks.slice(0, 25).every((w) => w.length === 7)).toBe(true);
+    expect(data.weeks[25].map((c) => c.day)).toEqual(["2026-12-14", "2026-12-15", "2026-12-16"]);
+    expect(data.today).toBe("2026-12-16");
+  });
+  it("shades each day and totals the weeks shown", () => {
+    const cell = (d: string) => data.weeks.flat().find((c) => c.day === d)!;
+    expect(cell("2026-12-15")).toMatchObject({ words: 1200, finished: 1, exploded: 1, level: 4 });
+    expect(cell("2026-12-13")).toMatchObject({ words: 0, finished: 0, exploded: 1, level: 0 });
+    expect(data).toMatchObject({ words: 1500, finished: 2, exploded: 2, best: { day: "2026-12-15", words: 1200 } });
+    expect(data).toMatchObject({ currentStreak: 2, longestStreak: 2 });
+  });
+  it("labels the first week of each month", () => {
+    expect(data.months.map((m) => m.week)).toEqual([2, 6, 11, 15, 19, 24]);
   });
 });
