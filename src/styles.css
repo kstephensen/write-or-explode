@@ -1583,20 +1583,59 @@ body.reviewing {
   }
 }
 
-/* Privacy and Terms: a faint line under the form, out of the bottom bar. */
-.legal {
-  margin: 2.5rem 0 0;
-  color: var(--fg-faint);
+/* About: what the app is and how it uses Google, in plain HTML under the form so it reads
+   without JS (Google's OAuth review needs it). Quiet, so the start page still leads with the form. */
+.about {
+  margin: 4rem 0 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--fg-faint);
+  color: var(--fg-dim);
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.about h2,
+.about h3 {
+  margin: 0 0 0.5rem;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.about h3 {
+  margin-top: 1.25rem;
+}
+
+.about p,
+.about ul {
+  margin: 0 0 0.75rem;
+}
+
+.about ul {
+  padding-left: 1.2rem;
+}
+
+.about strong {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.about code {
+  font-size: 0.95em;
+}
+
+/* Privacy and Terms, at the end of About. */
+.legal {
+  margin: 1.25rem 0 0;
+  font-size: 13px;
 }
 
 .legal a {
-  color: inherit;
-  text-decoration: none;
+  color: var(--fg-dim);
 }
 
 .legal a:hover,
 .legal a:focus-visible {
-  color: var(--fg-dim);
+  color: var(--fg);
 }
