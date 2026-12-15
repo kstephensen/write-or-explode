@@ -1,6 +1,7 @@
 /**
- * Google's browser scripts, loaded only when needed:
- * - Google Identity Services (GIS) token model, for a Drive access token
+ * Drive access tokens, and Google's browser scripts, loaded only when needed:
+ * - signed in: the token comes from the Worker (POST /api/drive/token), with no Google window
+ * - signed out: Google Identity Services (GIS) token model, a popup once per visit
  * - the Google Picker, to choose a Drive folder
  *
  * The token lives in memory only, until it expires or the page reloads.
@@ -48,12 +49,7 @@ interface PickerBuilder {
   build(): { setVisible(on: boolean): void; dispose?(): void };
 }
 
-export interface CodeResponse {
-  code?: string;
-  error?: string;
-}
-
-/** The parts of google.accounts.oauth2 used here: Drive's token client and sign-in's code client. */
+/** The parts of google.accounts.oauth2 used here: Drive's token client. */
 export interface GoogleOAuth2 {
   initTokenClient(config: {
     client_id: string;
@@ -61,13 +57,6 @@ export interface GoogleOAuth2 {
     callback: (resp: TokenResponse) => void;
     error_callback?: (err: { type: string; message?: string }) => void;
   }): TokenClient;
-  initCodeClient(config: {
-    client_id: string;
-    scope: string;
-    ux_mode: "popup";
-    callback: (resp: CodeResponse) => void;
-    error_callback?: (err: { type: string; message?: string }) => void;
-  }): { requestCode(): void };
   hasGrantedAllScopes(resp: TokenResponse, ...scopes: string[]): boolean;
 }
 
@@ -131,23 +120,19 @@ export function loadScript(src: string): Promise<void> {
   return done;
 }
 
-/** Load Google Identity Services. The Done screen calls this early, so the sign-in popup can open on the keypress. */
+/** Load Google Identity Services. The Done screen calls this early (signed out), so the popup can open on the keypress. */
 export function loadGis(): Promise<void> {
   if (window.google?.accounts?.oauth2) return Promise.resolve();
   return loadScript(GIS_SRC);
 }
 
-/** Google's OAuth library, loaded if needed. Rejects with GoogleError("load"). */
-export async function loadOAuth2(): Promise<GoogleOAuth2> {
-  await loadGis();
-  const oauth2 = window.google?.accounts?.oauth2;
-  if (!oauth2) throw new GoogleError("load");
-  return oauth2;
-}
-
 // ---------- Errors ----------
 
-export type GoogleErrorKind = "load" | "closed" | "blocked" | "denied" | "scope" | "other";
+/**
+ * connect: signed in, but Drive isn't connected (never allowed, or Google revoked it): the app
+ * sends them to Google to allow it. signedOut: the session ended while saving.
+ */
+export type GoogleErrorKind = "load" | "closed" | "blocked" | "denied" | "scope" | "connect" | "signedOut" | "other";
 
 export class GoogleError extends Error {
   constructor(readonly kind: GoogleErrorKind) {
@@ -172,6 +157,10 @@ export function describeGoogleError(kind: GoogleErrorKind, saveKeys: string, out
       return `Drive access wasn’t allowed, so ${outcome}.`;
     case "scope":
       return "Drive access wasn’t allowed. Tick the Drive box when Google asks, then try again.";
+    case "connect":
+      return `Google Drive isn’t connected, so ${outcome}. Press ${saveKeys} to connect it.`;
+    case "signedOut":
+      return `You’re signed out, so ${outcome}. Press ${saveKeys} to save with a Google window.`;
     default:
       return `Google sign-in didn’t work, so ${outcome}. Try again.`;
   }
@@ -179,18 +168,35 @@ export function describeGoogleError(kind: GoogleErrorKind, saveKeys: string, out
 
 // ---------- Access token ----------
 
+export interface DriveAuthOptions {
+  /** The signed-in person (only whether Drive is connected matters), or null when signed out. */
+  account?: () => { drive: boolean } | null;
+  fetch?: typeof fetch;
+}
+
+const SERVER_TOKEN_TIMEOUT_MS = 10_000;
+
 /**
- * A GIS token client for the drive.file scope. Call requestToken() straight
- * from a click or keypress: when GIS is loaded, the popup opens inside that
- * user gesture, so popup blockers allow it.
+ * A drive.file access token. Signed in, it comes from the Worker, which keeps Google's refresh
+ * token: no Google window, on any device. Signed out, it's a GIS token client: call
+ * requestToken() straight from a click or keypress, so its popup opens inside that user
+ * gesture and popup blockers allow it.
  */
 export class DriveAuth {
   private client: TokenClient | null = null;
   private token: { value: string; expiresAt: number } | null = null;
   private granted = false;
   private pending: { resolve: (t: string) => void; reject: (e: Error) => void } | null = null;
+  private readonly account: () => { drive: boolean } | null;
+  private readonly fetchImpl: typeof fetch;
 
-  constructor(private readonly clientId: string) {}
+  constructor(
+    private readonly clientId: string,
+    opts: DriveAuthOptions = {},
+  ) {
+    this.account = opts.account ?? (() => null);
+    this.fetchImpl = opts.fetch ?? ((input, init) => fetch(input, init));
+  }
 
   /** True when a token is in hand, so saving needs no popup. */
   get hasToken(): boolean {
@@ -204,6 +210,8 @@ export class DriveAuth {
 
   requestToken(): Promise<string> {
     if (this.hasToken) return Promise.resolve(this.token!.value);
+    const account = this.account();
+    if (account) return account.drive ? this.fromServer() : Promise.reject(new GoogleError("connect"));
     this.pending?.reject(new GoogleError("closed"));
     const promise = new Promise<string>((resolve, reject) => {
       this.pending = { resolve, reject };
@@ -217,6 +225,29 @@ export class DriveAuth {
       );
     }
     return promise;
+  }
+
+  /** POST /api/drive/token. 409: Drive isn't connected. 401: the session ended. */
+  private async fromServer(): Promise<string> {
+    let res: Response;
+    try {
+      res = await this.fetchImpl("/api/drive/token", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(SERVER_TOKEN_TIMEOUT_MS),
+      });
+    } catch {
+      throw new GoogleError("load");
+    }
+    if (res.status === 409) throw new GoogleError("connect");
+    if (res.status === 401) throw new GoogleError("signedOut");
+    const body = (await res.json().catch(() => null)) as { access_token?: unknown; expires_in?: unknown } | null;
+    if (!res.ok || typeof body?.access_token !== "string") throw new GoogleError("load");
+    const ttl = Number(body.expires_in ?? 3600) * 1000;
+    this.token = { value: body.access_token, expiresAt: Date.now() + (Number.isFinite(ttl) && ttl > 0 ? ttl : 3_600_000) };
+    return body.access_token;
   }
 
   private open(): void {

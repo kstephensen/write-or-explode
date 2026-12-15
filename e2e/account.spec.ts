@@ -6,35 +6,54 @@ import { editor, open } from "./helpers";
 
 const account = (page: Page) => page.locator("#account");
 
-test("signed out: a plain Sign in opens Google, and the bar shows your name", async ({ page }) => {
+test("signed out: Sign in is a full-page trip to Google and back, and the bar shows your name", async ({ page }) => {
   const api = stub({});
-  await open(page, { beforeLoad: api.setup });
+  await open(page, { beforeLoad: api.setup }, "?fullscreen=1");
   const button = account(page).getByRole("button", { name: "Sign in", exact: true });
   await expect(button).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  expect(api.gisRequests()).toBe(0); // nothing from Google until you reach for it
-
   await button.hover();
-  await expect.poll(() => api.gisRequests()).toBe(1);
   await button.click();
   await expect(account(page).getByRole("button", { name: /Ada/ })).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __codeConfig: unknown }).__codeConfig)).toEqual({
-    client_id: expect.stringContaining(".apps.googleusercontent.com"),
-    scope: "openid email profile",
-    ux_mode: "popup",
-  });
-  const post = api.sent.find((r) => r.method() === "POST")!;
-  expect(new URL(post.url()).pathname).toBe("/api/session");
-  expect(post.headers()["content-type"]).toBe("application/json");
-  expect(post.headers()["x-requested-with"]).toBe("XMLHttpRequest");
-  expect(post.postDataJSON()).toEqual({ code: "stub-code" });
+  const [start] = api.authStarts();
+  expect(start.searchParams.get("return")).toBe(new URL(page.url()).origin);
+  expect(start.searchParams.has("drive")).toBe(false);
+  expect(api.googleRequests()).toBe(0); // nothing from Google in the page: the Worker sends you there
 });
 
-test("if Google can't be reached, Sign in says so", async ({ page }) => {
-  await open(page, { beforeLoad: stub({ gis: "abort" }).setup });
+for (const [auth, text] of [
+  ["failed", "Couldn't sign in. Try again."],
+  ["unverified", "That Google account's email isn't verified."],
+  ["unavailable", "Couldn't reach Google. Try again."],
+] as const) {
+  test(`back from Google with auth=${auth}, it says so once and cleans the URL`, async ({ page }) => {
+    await open(page, { beforeLoad: stub({}).setup }, `?fullscreen=1&auth=${auth}`);
+    await expect(account(page).getByText(text)).toBeVisible();
+    await expect(account(page).getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+    expect(new URL(page.url()).search).toBe("?fullscreen=1");
+    await page.reload();
+    await expect(account(page).getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(account(page).getByText(text)).toBeHidden();
+  });
+}
+
+test("cancelling on Google's screen just brings Sign in back", async ({ page }) => {
+  const api = stub({ authReturn: () => "auth=denied" });
+  await open(page, { beforeLoad: api.setup });
   await account(page).getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(account(page).getByText("Couldn't reach Google. Try again.")).toBeVisible();
-  await expect(account(page).getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect.poll(() => api.authStarts().length).toBe(1);
+  await expect(account(page).getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+  await expect(account(page).locator(".account-error")).toHaveCount(0);
+  expect(new URL(page.url()).search).toBe("");
+});
+
+test("Disconnect Google Drive is in the menu while Drive is connected", async ({ page }) => {
+  const api = stub({ me: { status: 200, body: { user: ADA } } });
+  await open(page, { beforeLoad: api.setup });
+  await account(page).getByRole("button", { name: /Ada/ }).click();
+  await account(page).getByRole("button", { name: "Disconnect Google Drive" }).click();
+  await expect(account(page).getByText("Google Drive disconnected.")).toBeVisible();
+  await expect(account(page).getByRole("button", { name: "Disconnect Google Drive" })).toHaveCount(0);
+  expect(api.sent.some((r) => r.method() === "DELETE" && new URL(r.url()).pathname === "/api/drive")).toBe(true);
 });
 
 test("signed in: the menu signs out", async ({ page }) => {
@@ -81,13 +100,6 @@ test("Esc or a click outside closes the menu", async ({ page }) => {
   await toggle.click();
   await page.locator("h1").click();
   await expect(account(page).getByRole("button", { name: "Sign out" })).toBeHidden();
-});
-
-test("a failed sign-in says so and offers the button again", async ({ page }) => {
-  await open(page, { beforeLoad: stub({ session: { status: 401, body: { error: "invalid_token" } } }).setup });
-  await account(page).getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(account(page).getByText("Couldn't sign in. Try again.")).toBeVisible();
-  await expect(account(page).getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
 });
 
 for (const [name, api] of [

@@ -27,7 +27,6 @@ function fakeGis(mode: { current: Mode }) {
           };
         },
         hasGrantedAllScopes: (resp, ...scopes) => scopes.every((s) => (resp.scope ?? "").split(" ").includes(s)),
-        initCodeClient: () => ({ requestCode() {} }),
       },
     },
   };
@@ -42,6 +41,68 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+});
+
+describe("DriveAuth, signed in", () => {
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+  it("gets the token from the Worker, with no Google script and no window", async () => {
+    const calls: [string, RequestInit | undefined][] = [];
+    const auth = new DriveAuth("cid", {
+      account: () => ({ drive: true }),
+      fetch: async (input, init) => {
+        calls.push([String(input), init]);
+        return json(200, { access_token: "server-token", expires_in: 3599 });
+      },
+    });
+    expect(await auth.requestToken()).toBe("server-token");
+    expect(calls).toHaveLength(1);
+    expect(calls[0][0]).toBe("/api/drive/token");
+    expect(calls[0][1]).toMatchObject({ method: "POST", credentials: "same-origin", body: "{}", headers: { "Content-Type": "application/json" } });
+    expect(document.querySelector("script")).toBeNull();
+    expect(auth.hasToken).toBe(true);
+    // Kept until shortly before it expires.
+    expect(await auth.requestToken()).toBe("server-token");
+    expect(calls).toHaveLength(1);
+    auth.invalidate();
+    await auth.requestToken();
+    expect(calls).toHaveLength(2);
+  });
+
+  it("says Drive needs connecting, without asking the Worker, when the account says it isn't", async () => {
+    const f = vi.fn();
+    const auth = new DriveAuth("cid", { account: () => ({ drive: false }), fetch: f });
+    await expect(auth.requestToken()).rejects.toMatchObject({ kind: "connect" });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("maps the Worker's answers: 409 connect, 401 signedOut, others and network errors load", async () => {
+    const answers: (() => Promise<Response>)[] = [
+      async () => json(409, { error: "drive_not_connected" }),
+      async () => json(401, { error: "signed_out" }),
+      async () => json(502, { error: "google_unavailable" }),
+      async () => json(200, { nope: true }),
+      async () => {
+        throw new TypeError("offline");
+      },
+    ];
+    const kinds: string[] = [];
+    for (const answer of answers) {
+      const auth = new DriveAuth("cid", { account: () => ({ drive: true }), fetch: answer });
+      await auth.requestToken().catch((e: GoogleError) => kinds.push(e.kind));
+    }
+    expect(kinds).toEqual(["connect", "signedOut", "load", "load", "load"]);
+  });
+
+  it("uses Google's popup when signed out", async () => {
+    const { requests } = fakeGis({ current: "grant" });
+    const f = vi.fn();
+    const auth = new DriveAuth("cid", { account: () => null, fetch: f });
+    const token = auth.requestToken();
+    expect(requests).toHaveLength(1);
+    expect(await token).toBe("tok1");
+    expect(f).not.toHaveBeenCalled();
+  });
 });
 
 describe("DriveAuth", () => {

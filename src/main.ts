@@ -1,5 +1,5 @@
 import "./styles.css";
-import { initAccount } from "./account";
+import { authReturned, currentUser, initAccount, onAccountChange, recheckAccount, setDriveConnected, signInUrl } from "./account";
 import { CommandBar, isMod, keyLabel, type Command, type TypoCounts } from "./commandBar";
 import {
   APP_FOLDER_NAME,
@@ -441,8 +441,9 @@ function showComplete(d: CompletedDraft, opts: { exported: boolean; focusEnd?: b
   refreshBar();
   if (checker) countTypos();
   else loadSpell().then(countTypos, () => setMessage("Spellcheck couldn’t load.", "error"));
-  // Load Google sign-in now, so ⌘⇧S can open its popup straight from the keypress.
-  if (driveAuth) loadGis().catch(() => {});
+  // Signed out: load Google's library now, so ⌘⇧S can open its popup straight from the keypress.
+  // Signed in, Drive needs nothing from Google in the page.
+  preloadGis();
   // Editing is the main job here: the caret goes straight into the draft.
   finalEl.focus({ preventScroll: true });
   caretToEnd(finalEl);
@@ -716,7 +717,15 @@ function download(): void {
 
 // ----- Google Drive -----
 
-const driveAuth = isDriveOrigin(location) ? new DriveAuth(CLIENT_ID) : null;
+const driveAuth = isDriveOrigin(location) ? new DriveAuth(CLIENT_ID, { account: currentUser }) : null;
+// A token belongs to whoever was signed in (or nobody) when it was given.
+onAccountChange(() => driveAuth?.invalidate());
+/** The account spot has said who's signed in (or that accounts aren't available here). */
+let accountSettled = false;
+/** On the way to Google to connect Drive: the draft is safe in storage, so don't ask "Leave site?". */
+let leavingForGoogle = false;
+const DRIVE_RESUME_KEY = "woe.driveResume";
+type DriveCommand = "drive" | "drive-new" | "drive-folder";
 const canChooseFolder = pickerKey() !== "";
 const saveKeys = keyLabel("mod shift S");
 let driveBusy = false;
@@ -736,6 +745,64 @@ function renderDrive(): void {
   });
 }
 
+function preloadGis(): void {
+  if (driveAuth && accountSettled && !currentUser() && draft) loadGis().catch(() => {});
+}
+
+/**
+ * Signed in, but Drive isn't connected yet (or Google revoked it): a full-page trip to Google
+ * to allow it, and then `cmd` carries on by itself (resumeDrive). The draft goes back into
+ * localStorage first, so the Done screen comes back with it. Returns false if it can't leave
+ * safely (storage blocked or full).
+ */
+function connectDrive(cmd: DriveCommand): boolean {
+  if (!draft) return false;
+  const d = { ...draft, text: finalText() };
+  saveCompletedDraft(d);
+  if (loadCompletedDraft()?.text !== d.text) return false;
+  try {
+    sessionStorage.setItem(DRIVE_RESUME_KEY, cmd);
+  } catch {
+    return false;
+  }
+  leavingForGoogle = true;
+  driveBusy = true;
+  renderDrive();
+  setMessage("Connecting Google Drive…", "", { sticky: true });
+  location.assign(signInUrl(location.origin, { drive: true }));
+  return true;
+}
+
+/** Back from connecting Drive: carry on with what was pressed, or say why not. */
+function resumeDrive(): void {
+  let cmd: string | null = null;
+  try {
+    cmd = sessionStorage.getItem(DRIVE_RESUME_KEY);
+    sessionStorage.removeItem(DRIVE_RESUME_KEY);
+  } catch {
+    // no sessionStorage: nothing to resume
+  }
+  const back = authReturned();
+  if (!cmd || !draft || $("#screen-complete").hidden || (!back.drive && !back.auth)) return;
+  if (back.drive === "connected" && currentUser()?.drive) {
+    if (cmd === "drive" || cmd === "drive-new" || cmd === "drive-folder") void run(cmd);
+    return;
+  }
+  if (back.drive === "denied") setMessage("Drive access wasn’t allowed, so nothing was saved.", "error");
+  else setMessage(`Couldn’t connect Google Drive, so nothing was saved. Press ${saveKeys} to try again.`, "error");
+}
+
+/** A Drive token problem that sends you somewhere (connect) or needs the account rechecked (signed out). Returns true if it navigated. */
+function handleDriveAuthError(e: unknown, cmd: DriveCommand): boolean {
+  if (!(e instanceof GoogleError)) return false;
+  if (e.kind === "connect") {
+    setDriveConnected(false);
+    return connectDrive(cmd);
+  }
+  if (e.kind === "signedOut") void recheckAccount();
+  return false;
+}
+
 function driveFailure(e: unknown, outcome?: string): string {
   if (e instanceof GoogleError) return describeGoogleError(e.kind, saveKeys, outcome);
   if (e instanceof DriveError) {
@@ -752,7 +819,7 @@ function driveFailure(e: unknown, outcome?: string): string {
  * Upload the same file Download makes. The token is requested before any
  * await, so the sign-in popup opens inside the click or keypress.
  */
-function saveDrive(): Promise<boolean> {
+function saveDrive(cmd: "drive" | "drive-new" = "drive"): Promise<boolean> {
   if (!draft || !driveAuth || driveBusy) return Promise.resolve(false);
   if (navigator.onLine === false) {
     setMessage("You’re offline. Download instead.", "error");
@@ -769,7 +836,8 @@ function saveDrive(): Promise<boolean> {
   };
   driveBusy = true;
   renderDrive();
-  setMessage(driveAuth.hasToken ? "Saving to Drive…" : "Connecting to Google…");
+  setMessage(driveAuth.hasToken || currentUser()?.drive ? "Saving to Drive…" : "Connecting to Google…");
+  let leaving = false;
   return driveAuth
     .requestToken()
     .then((token) => {
@@ -790,11 +858,13 @@ function saveDrive(): Promise<boolean> {
         return true;
       },
       (e: unknown) => {
-        setMessage(driveFailure(e), "error");
+        leaving = handleDriveAuthError(e, cmd);
+        if (!leaving) setMessage(driveFailure(e), "error");
         return false;
       },
     )
     .finally(() => {
+      if (leaving) return;
       driveBusy = false;
       renderDrive();
     });
@@ -812,7 +882,8 @@ function chooseFolder(): void {
   }
   driveBusy = true;
   renderDrive();
-  if (!driveAuth.hasToken) setMessage("Connecting to Google…");
+  if (!driveAuth.hasToken && !currentUser()) setMessage("Connecting to Google…");
+  let leaving = false;
   driveAuth
     .requestToken()
     .then(async (token) => {
@@ -843,6 +914,8 @@ function chooseFolder(): void {
     .then(
       () => {},
       (e: unknown) => {
+        leaving = handleDriveAuthError(e, "drive-folder");
+        if (leaving) return;
         const msg =
           e instanceof GoogleError && e.kind === "load" && driveAuth.hasToken
             ? "Couldn’t open the Drive folder picker. Try again."
@@ -851,6 +924,7 @@ function chooseFolder(): void {
       },
     )
     .finally(() => {
+      if (leaving) return;
       driveBusy = false;
       renderDrive();
       if (draft && !$("#screen-complete").hidden) finalEl.focus({ preventScroll: true });
@@ -913,7 +987,7 @@ async function run(cmd: Command): Promise<void> {
       // Close the card first, so the bar can show how the save went.
       bar.setConfirming(false);
       finalEl.focus({ preventScroll: true });
-      if (await saveDrive()) startNewDraft();
+      if (await saveDrive("drive-new")) startNewDraft();
       return;
     }
     case "drive-folder":
@@ -971,7 +1045,7 @@ document.addEventListener(
 );
 
 window.addEventListener("beforeunload", (e) => {
-  if (draft && !exported) {
+  if (draft && !exported && !leavingForGoogle) {
     e.preventDefault();
     e.returnValue = ""; // legacy browsers need this to show the prompt
   }
@@ -1006,7 +1080,11 @@ if (new URLSearchParams(location.search).get("fullscreen") === "1") {
 
 installIcons();
 initSync({ onChange: renderStats });
-void initAccount($("#account"));
+void initAccount($("#account")).then(() => {
+  accountSettled = true;
+  preloadGis();
+  resumeDrive();
+});
 
 renderSetup();
 const saved = loadCompletedDraft();

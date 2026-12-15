@@ -5,8 +5,7 @@
  * Google and the API answers. So file://, offline, `vite dev` without the Worker, the Pi and
  * branch previews all look exactly as before.
  */
-import { GOOGLE_CLIENT_ID, SIGN_IN_ORIGINS } from "../shared/google";
-import { loadOAuth2, type GoogleOAuth2 } from "./google";
+import { AUTH_RESULTS, AUTH_START_PATH, DRIVE_RESULTS, SIGN_IN_ORIGINS, type AuthResult, type DriveResult } from "../shared/google";
 
 export interface AccountUser {
   name: string | null;
@@ -14,6 +13,8 @@ export interface AccountUser {
   picture: string | null;
   /** Stable, opaque account tag from the API. Synced stats on this device are keyed by it. */
   tag: string;
+  /** Drive is connected: Save to Drive gets its access from the Worker, with no Google window. */
+  drive: boolean;
 }
 
 export type MeResult = { status: "signedIn"; user: AccountUser } | { status: "signedOut" } | { status: "unavailable" };
@@ -38,7 +39,54 @@ export function parseUser(value: unknown): AccountUser | null {
     name: typeof u.name === "string" && u.name.trim() ? u.name : null,
     picture: typeof u.picture === "string" && u.picture.startsWith("https://") ? u.picture : null,
     tag: u.tag,
+    drive: u.drive === true,
   };
+}
+
+/**
+ * Where Sign in goes: a full-page trip to Google and back, through the Worker. `drive` is
+ * "connect Drive" from Save to Drive. The Worker only ever returns to this origin.
+ */
+export function signInUrl(origin: string, opts: { drive?: boolean } = {}): string {
+  const q = new URLSearchParams({ return: origin });
+  if (opts.drive) q.set("drive", "1");
+  return `${AUTH_START_PATH}?${q}`;
+}
+
+export interface AuthReturn {
+  auth: AuthResult | null;
+  drive: DriveResult | null;
+}
+
+/**
+ * Read ?auth= and ?drive= from the URL the Worker sent us back to, and remove them (keeping any
+ * other parameters), so a reload doesn't show the message again.
+ */
+export function readAuthReturn(loc: Pick<Location, "href"> = location, hist: Pick<History, "replaceState" | "state"> = history): AuthReturn {
+  const url = new URL(loc.href);
+  const auth = url.searchParams.get("auth");
+  const drive = url.searchParams.get("drive");
+  const result: AuthReturn = {
+    auth: AUTH_RESULTS.includes(auth as AuthResult) ? (auth as AuthResult) : null,
+    drive: DRIVE_RESULTS.includes(drive as DriveResult) ? (drive as DriveResult) : null,
+  };
+  if (auth !== null || drive !== null) {
+    url.searchParams.delete("auth");
+    url.searchParams.delete("drive");
+    try {
+      hist.replaceState(hist.state, "", url.pathname + url.search + url.hash);
+    } catch {
+      // file:// or a sandbox: leave the URL alone
+    }
+  }
+  return result;
+}
+
+let authReturn: AuthReturn | null = null;
+
+/** What the Worker sent us back with, read once per page load. */
+export function authReturned(): AuthReturn {
+  return (authReturn ??= readAuthReturn());
 }
 
 async function readJson(res: Response): Promise<unknown> {
@@ -70,28 +118,6 @@ export async function fetchMe(fetchImpl: Fetch = fetch, timeoutMs = ME_TIMEOUT_M
   }
 }
 
-export type SignInResult = { ok: true; user: AccountUser } | { ok: false; error: string };
-
-/** POST /api/session with the one-time code from Google's sign-in popup. */
-export async function postSession(code: string, fetchImpl: Fetch = fetch): Promise<SignInResult> {
-  try {
-    const res = await fetchImpl("/api/session", {
-      method: "POST",
-      credentials: "same-origin",
-      // X-Requested-With: Google's code-model guide has the server require it, against CSRF.
-      headers: { "Content-Type": "application/json", Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
-      body: JSON.stringify({ code }),
-    });
-    const body = await readJson(res);
-    const user = res.ok ? parseUser(body) : null;
-    if (user) return { ok: true, user };
-    const err = (body as { error?: unknown } | undefined)?.error;
-    return { ok: false, error: typeof err === "string" ? err : "failed" };
-  } catch {
-    return { ok: false, error: "network" };
-  }
-}
-
 async function send(method: "DELETE", path: string, fetchImpl: Fetch): Promise<boolean> {
   try {
     const res = await fetchImpl(path, { method, credentials: "same-origin", headers: { Accept: "application/json" } });
@@ -118,9 +144,19 @@ export function onAccountChange(cb: (u: AccountUser | null) => void): () => void
 }
 
 function setUser(u: AccountUser | null): void {
-  if (u === user) return;
+  const changed = (u?.tag ?? null) !== (user?.tag ?? null);
   user = u;
-  listeners.forEach((cb) => cb(u));
+  // Only a different person (or none) is a change: a new copy of the same account isn't.
+  if (changed) listeners.forEach((cb) => cb(u));
+}
+
+let rerender: (() => void) | null = null;
+
+/** Drive is (dis)connected for the signed-in person, e.g. after the Worker answers 409. */
+export function setDriveConnected(drive: boolean): void {
+  if (!user || user.drive === drive) return;
+  user = { ...user, drive };
+  rerender?.();
 }
 
 let recheck: (() => Promise<void>) | null = null;
@@ -151,17 +187,20 @@ export function recheckAccount(): Promise<void> {
 
 export interface AccountOptions {
   fetch?: Fetch;
-  loadGoogle?: () => Promise<GoogleOAuth2>;
   location?: Pick<Location, "protocol" | "origin" | "hostname">;
   dev?: boolean;
+  /** How Sign in leaves for Google. Default: location.assign. */
+  navigate?: (url: string) => void;
+  /** What the Worker sent us back with. Default: read from the URL once. */
+  authReturn?: AuthReturn;
 }
 
-/** Just who you are: Drive asks for its own permission when you first save there. */
-const SIGN_IN_SCOPES = "openid email profile";
-
-const SIGN_IN_ERRORS: Record<string, string> = {
-  email_unverified: "That Google account's email isn't verified.",
-  not_configured: "Sign-in isn't available right now.",
+/** What ?auth= says when sign-in didn't work. Cancelling on Google's screen says nothing. */
+const SIGN_IN_ERRORS: Record<AuthResult, string | null> = {
+  denied: null,
+  failed: "Couldn't sign in. Try again.",
+  unverified: "That Google account's email isn't verified.",
+  unavailable: "Couldn't reach Google. Try again.",
 };
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]) => {
@@ -186,25 +225,14 @@ function avatar(u: AccountUser): HTMLElement {
 /** Set up the account spot in `root`. Resolves once it has settled on what to show. */
 export async function initAccount(root: HTMLElement, opts: AccountOptions = {}): Promise<void> {
   const fetchImpl = opts.fetch ?? ((input, init) => fetch(input, init));
-  const getGoogle = opts.loadGoogle ?? loadOAuth2;
   const loc = opts.location ?? location;
   const dev = opts.dev ?? import.meta.env.DEV;
+  const navigate = opts.navigate ?? ((url: string) => location.assign(url));
 
   root.hidden = true;
   if (!accountsAvailable(loc, dev)) return;
-
-  // Google's library loads only when someone reaches for Sign in (hover, focus or touch), so
-  // signed-out visitors load nothing from Google. Loaded by the click, the popup opens on it.
-  let google: GoogleOAuth2 | null = null;
-  let loadingGoogle: Promise<GoogleOAuth2> | null = null;
-  const loadGoogle = () =>
-    (loadingGoogle ??= getGoogle().then(
-      (g) => (google = g),
-      (e: unknown) => {
-        loadingGoogle = null; // a later try can load it
-        throw e;
-      },
-    ));
+  const returned = opts.authReturn ?? authReturned();
+  let pendingError = returned.auth ? SIGN_IN_ERRORS[returned.auth] : null;
 
   const hide = () => {
     root.hidden = true;
@@ -216,46 +244,22 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
     root.hidden = false;
   };
 
-  /** A plain "Sign in" button, with a message before it if there is one. */
+  /**
+   * A plain "Sign in" button, with a message before it if there is one. It's a full-page trip
+   * to Google and back: nothing loads from Google until you press it.
+   */
   function showSignedOut(message?: string): void {
     setUser(null);
+    rerender = null;
     const button = el("button", { type: "button", className: "cmd account-signin", textContent: "Sign in", title: "Sign in with Google" });
-    const warm = () => void loadGoogle().catch(() => {});
-    for (const type of ["pointerenter", "focus", "touchstart"]) button.addEventListener(type, warm, { once: true, passive: true });
-    button.addEventListener("click", () => void startSignIn(button));
+    button.addEventListener("click", () => {
+      button.disabled = true;
+      navigate(signInUrl(loc.origin));
+    });
     const note = message ? el("span", { className: "account-note account-error", textContent: message }) : null;
     if (note) note.setAttribute("role", "status");
     root.replaceChildren(...(note ? [note] : []), button);
     root.hidden = false;
-  }
-
-  /** Open Google's account picker. It sends back a one-time code for the Worker to exchange. */
-  async function startSignIn(button: HTMLButtonElement): Promise<void> {
-    let g = google;
-    if (!g) {
-      button.disabled = true;
-      try {
-        g = await loadGoogle();
-      } catch {
-        showSignedOut("Couldn't reach Google. Try again.");
-        return;
-      }
-    }
-    g.initCodeClient({
-      client_id: GOOGLE_CLIENT_ID,
-      scope: SIGN_IN_SCOPES,
-      ux_mode: "popup",
-      callback: (r) => (r.code ? void finishSignIn(r.code) : showSignedOut()),
-      error_callback: (e) =>
-        showSignedOut(e.type === "popup_failed_to_open" ? "Your browser blocked Google's window. Click Sign in again." : undefined),
-    }).requestCode();
-  }
-
-  async function finishSignIn(credential: string): Promise<void> {
-    showNote("Signing in…");
-    const result = await postSession(credential, fetchImpl);
-    if (result.ok) showSignedIn(result.user);
-    else showSignedOut(SIGN_IN_ERRORS[result.error] ?? "Couldn't sign in. Try again.");
   }
 
   function showSignedIn(u: AccountUser): void {
@@ -269,6 +273,7 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
     status.setAttribute("role", "status");
 
     const signOutBtn = el("button", { type: "button", className: "cmd", textContent: "Sign out" });
+    const disconnectBtn = el("button", { type: "button", className: "cmd", textContent: "Disconnect Google Drive" });
     const deleteBtn = el("button", { type: "button", className: "cmd account-danger", textContent: "Delete account…" });
 
     const note = el("p", { className: "account-sync" });
@@ -280,10 +285,14 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
     };
     refreshNote = updateNote;
 
-    const showMain = () => {
-      status.textContent = "";
+    const showMain = (message = "") => {
+      status.textContent = message;
       updateNote();
-      menu.replaceChildren(el("p", { className: "account-email" }, "Signed in as ", el("strong", { textContent: u.email })), note, signOutBtn, deleteBtn, status);
+      const drive = currentUser()?.drive ? [disconnectBtn] : [];
+      menu.replaceChildren(el("p", { className: "account-email" }, "Signed in as ", el("strong", { textContent: u.email })), note, signOutBtn, ...drive, deleteBtn, status);
+    };
+    rerender = () => {
+      if (!menu.hidden) showMain(status.textContent ?? "");
     };
 
     const showConfirm = () => {
@@ -292,7 +301,7 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
       status.textContent = "";
       menu.replaceChildren(
         el("p", { className: "account-confirm-title" }, el("strong", { textContent: "Delete your account?" })),
-        el("p", { className: "account-confirm-text", textContent: "This removes your account from writeorexplode.com. Drafts and stats on this device stay." }),
+        el("p", { className: "account-confirm-text", textContent: "This removes your account, and its access to your Google Drive, from writeorexplode.com. Drafts and stats on this device stay." }),
         el("div", { className: "account-actions" }, yes, no),
         status,
       );
@@ -353,6 +362,18 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
         status.textContent = "Couldn't sign out. Try again.";
       }
     });
+    disconnectBtn.addEventListener("click", async () => {
+      disconnectBtn.disabled = true;
+      const ok = await send("DELETE", "/api/drive", fetchImpl);
+      disconnectBtn.disabled = false;
+      if (ok) {
+        setDriveConnected(false);
+        showMain("Google Drive disconnected.");
+        signOutBtn.focus();
+      } else {
+        status.textContent = "Couldn't disconnect Google Drive. Try again.";
+      }
+    });
     deleteBtn.addEventListener("click", showConfirm);
 
     root.replaceChildren(toggle, menu);
@@ -362,12 +383,19 @@ export async function initAccount(root: HTMLElement, opts: AccountOptions = {}):
   async function check(): Promise<void> {
     const me = await fetchMe(fetchImpl);
     if (me.status === "signedIn") showSignedIn(me.user);
-    else if (me.status === "signedOut") showSignedOut();
-    else {
+    else if (me.status === "signedOut") {
+      showSignedOut(pendingError ?? undefined);
+      pendingError = null;
+    } else {
       setUser(null);
       hide();
     }
   }
   recheck = check;
+  // Back from Google's page with the browser's Back button: this page comes back from the
+  // back/forward cache with Sign in still disabled. Ask again.
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) void check();
+  });
   await check();
 }

@@ -7,9 +7,9 @@
  */
 import { readJSON, remove, writeJSON } from "./storage";
 
-export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+export { DRIVE_SCOPE } from "../shared/google";
 /** OAuth web client ID. Public: it's sent to Google in the browser anyway. */
-export const CLIENT_ID = "82995712065-vfslb7vdut9n4lr4l8sn89lanpbnbaci.apps.googleusercontent.com";
+export { GOOGLE_CLIENT_ID as CLIENT_ID } from "../shared/google";
 /** Cloud project number, used as the Picker's app ID. Public. */
 export const APP_ID = "82995712065";
 export const APP_FOLDER_NAME = "Write or Explode";
