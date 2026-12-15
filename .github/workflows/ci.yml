@@ -8,6 +8,8 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # A normal run takes about 4 minutes. Without this, a hung step runs for GitHub's default of 6 hours.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,6 +20,8 @@ jobs:
       - run: npm run build # generates the Worker types, then type-checks the app and Worker
       - run: npm test # app unit tests (jsdom) and Worker tests (workerd, local D1)
       - run: npx playwright install --with-deps chromium webkit
+        # Usually under a minute. It has hung on a download before: fail fast, then re-run.
+        timeout-minutes: 5
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
