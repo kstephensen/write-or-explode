@@ -34,6 +34,8 @@ export interface WritingScreen {
   retune(s: Settings): void;
   /** Put the caret in the draft. */
   focus(): void;
+  /** Dev mode: end the run now as a win or a loss (no-op before the first keystroke). */
+  finish(won: boolean): void;
 }
 
 export function createWritingScreen(deps: WritingScreenDeps): WritingScreen {
@@ -227,5 +229,6 @@ export function createWritingScreen(deps: WritingScreenDeps): WritingScreen {
       if (session?.phase === "ready") start(s, { focus: false });
     },
     focus: () => editor.focus(),
+    finish: (won) => (won ? win() : lose()),
   };
 }
