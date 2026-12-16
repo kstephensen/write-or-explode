@@ -150,7 +150,7 @@ export class GoogleError extends Error {
 export function describeGoogleError(kind: GoogleErrorKind, saveKeys: string, outcome = "nothing was saved"): string {
   switch (kind) {
     case "load":
-      return "Couldn’t reach Google. Check your connection, or download instead.";
+      return "Couldn’t reach Google. Check your connection, or export instead.";
     case "closed":
       return `Google sign-in was closed, so ${outcome}.`;
     case "blocked":

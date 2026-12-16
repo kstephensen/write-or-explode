@@ -46,7 +46,7 @@ describe("Save to Drive in the bar", () => {
     bar().setDrive({ ...state, available: false });
     expect(shown("#drive-group")).toBe(false);
     expect(shown("#drive-new")).toBe(false);
-    expect(document.querySelector("#confirm-why")!.textContent).toBe("This one hasn’t been copied or downloaded yet.");
+    expect(document.querySelector("#confirm-why")!.textContent).toBe("This one hasn’t been copied or exported yet.");
   });
 
   it("shows one Save to Drive button, with its folder in a card", () => {

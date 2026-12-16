@@ -50,7 +50,7 @@ export async function expectHome(page: Page): Promise<void> {
 
 export const editor = (page: Page) => page.locator("#editor");
 
-/** A command in the Done screen's bar: copy, download, format, new, autofix, review, discard… */
+/** A command in the Done screen's bar: copy, download (Export), format-md/-txt, new, autofix, review, discard… */
 export const cmd = (page: Page, name: string) => page.locator(`[data-cmd="${name}"]`);
 
 export function words(n: number): string {

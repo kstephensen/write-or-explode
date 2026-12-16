@@ -165,7 +165,7 @@ export function createDriveActions(deps: DriveDeps): DriveActions {
     const draft = deps.draft();
     if (!draft || !driveAuth || driveBusy) return Promise.resolve(false);
     if (navigator.onLine === false) {
-      setMessage("You’re offline. Download instead.", "error");
+      setMessage("You’re offline. Export instead.", "error");
       return Promise.resolve(false);
     }
     const text = deps.text();

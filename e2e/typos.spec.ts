@@ -77,7 +77,7 @@ test("walks through each typo from the keyboard and applies the fixes", async ({
   expect(saved).toBe(fixed);
 
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download .md" }).click();
+  await page.getByRole("button", { name: "Export .md" }).click();
   expect(await readFile(await (await download).path(), "utf8")).toContain("A brown fox jumped over it.");
 });
 

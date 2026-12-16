@@ -1,5 +1,5 @@
 /**
- * The completed draft, kept in localStorage as a safety net until it's copied, downloaded or
+ * The completed draft, kept in localStorage as a safety net until it's copied, exported or
  * saved to Drive.
  */
 import { KEYS } from "../lib/keys";

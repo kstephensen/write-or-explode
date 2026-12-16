@@ -12,13 +12,13 @@ export const KEYS = {
   settings: "woe.settings",
   /** Every finished or lost run, for the streak and weekly words (stats/stats.ts). */
   history: "woe.history",
-  /** The finished draft until it's copied, downloaded or saved: the safety net (done/draft.ts). */
+  /** The finished draft until it's copied, exported or saved: the safety net (done/draft.ts). */
   completedDraft: "woe.completedDraft",
   /** Words added to the spellchecker (spell/dictionary.ts). */
   dictionary: "woe.dictionary",
   /** Per-account sync bookkeeping: last pull time and account epoch (account/sync.ts). */
   sync: "woe.sync",
-  /** Download as .md or .txt (done/screen.ts). */
+  /** Export as .md or .txt (done/screen.ts). */
   downloadFormat: "woe.downloadFormat",
   /** The Drive folder picked for saves (drive/api.ts). */
   driveFolder: "woe.driveFolder",

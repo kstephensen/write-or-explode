@@ -155,9 +155,15 @@
               <span id="typos-note" class="cmd-note">Checking spelling…</span>
             </span>
             <button type="button" class="cmd" data-cmd="copy"><kbd class="key" data-keys="mod C"></kbd> Copy all</button>
-            <span class="cmd-group">
-              <button type="button" class="cmd" data-cmd="download"><kbd class="key" data-keys="mod S"></kbd> Download <span id="fmt-current">.md</span></button>
-              <button type="button" class="cmd cmd-small" data-cmd="format" id="fmt-other" title="Download as .txt instead">.txt</button>
+            <span id="export-group" class="cmd-group export-wrap">
+              <button type="button" class="cmd" data-cmd="download" aria-describedby="format-preview"><kbd class="key" data-keys="mod S"></kbd> Export <span class="fmt-slot"><span id="fmt-current">.md</span><span class="fmt-sizer" aria-hidden="true">.md</span><span class="fmt-sizer" aria-hidden="true">.txt</span></span></button>
+              <span id="format-preview" class="bar-pop format-preview" role="group" aria-label="Export format" hidden>
+                <span class="pop-head">Export as</span>
+                <span class="format-options">
+                  <button type="button" class="format-option" data-cmd="format-md" aria-pressed="true"><span class="format-ext">.md</span> Markdown</button>
+                  <button type="button" class="format-option" data-cmd="format-txt" aria-pressed="false"><span class="format-ext">.txt</span> Plain text</button>
+                </span>
+              </span>
             </span>
             <span id="drive-group" class="cmd-group drive-wrap" hidden>
               <button type="button" class="cmd" data-cmd="drive" aria-describedby="drive-preview"><kbd class="key" data-keys="mod shift S"></kbd> Save to Drive</button>
@@ -182,9 +188,9 @@
 
     <dialog id="new-confirm" class="confirm" tabindex="-1" aria-labelledby="confirm-q" aria-describedby="confirm-why">
       <h2 id="confirm-q" class="confirm-q">Start a new draft?</h2>
-      <p id="confirm-why" class="confirm-why">This one hasn’t been copied or downloaded yet.</p>
+      <p id="confirm-why" class="confirm-why">This one hasn’t been copied or exported yet.</p>
       <div class="confirm-choices">
-        <button type="button" class="choice-row" data-cmd="download-new"><kbd class="key" data-keys="mod S"></kbd><span>Download, then start new</span></button>
+        <button type="button" class="choice-row" data-cmd="download-new"><kbd class="key" data-keys="mod S"></kbd><span>Export, then start new</span></button>
         <button type="button" class="choice-row" data-cmd="copy-new"><kbd class="key" data-keys="mod C"></kbd><span>Copy, then start new</span></button>
         <button type="button" class="choice-row" data-cmd="drive-new" id="drive-new" hidden><kbd class="key" data-keys="mod shift S"></kbd><span>Save to Drive, then start new</span></button>
         <button type="button" class="choice-row choice-danger" data-cmd="discard"><kbd class="key" data-keys="Enter"></kbd><span>Discard this draft</span></button>

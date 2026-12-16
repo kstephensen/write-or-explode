@@ -31,13 +31,14 @@ const writing = createWritingScreen({
   settings: () => setup.settings(),
   onBegin: () => setup.begin(),
   onReady: () => setup.unlock(),
-  onWin: (d, anchor) => done.show(d, { exported: false, anchor }),
+  onWin: (d, anchor) => {
+    // The finished draft keeps its prompt; the next piece starts from a blank one, however you leave Done.
+    setup.clearPrompt();
+    done.show(d, { exported: false, anchor });
+  },
 });
 const done = createDoneScreen({
-  onNewDraft: () => {
-    setup.clearPrompt();
-    writing.start(setup.settings());
-  },
+  onNewDraft: () => writing.start(setup.settings()),
 });
 
 // ---------- Fullscreen ----------

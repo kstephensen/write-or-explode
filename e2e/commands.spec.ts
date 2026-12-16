@@ -27,7 +27,7 @@ test("the caret starts in the draft, and no bar item is highlighted", async ({ p
   await expect(page.locator("#final")).toBeFocused();
   await expect(page.locator("#typos-note")).toHaveText("No typos");
   const colors = () =>
-    page.locator("#bar-actions .cmd:not(.cmd-small):visible").evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).color))]);
+    page.locator("#bar-actions .cmd:visible").evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).color))]);
   expect(await colors()).toHaveLength(1);
   await cmd(page, "copy").click();
   await page.mouse.move(0, 0);
@@ -39,9 +39,11 @@ test("Cmd/Ctrl+S downloads in the chosen format, and the format is remembered", 
   let dl = page.waitForEvent("download");
   await page.keyboard.press("ControlOrMeta+s");
   expect((await dl).suggestedFilename()).toMatch(/\.md$/);
-  await expect(msg(page)).toContainText("Downloaded");
+  await expect(msg(page)).toContainText("Exported");
 
-  await cmd(page, "format").click();
+  await cmd(page, "download").hover(); // the format card
+
+  await cmd(page, "format-txt").click();
   await expect(page.locator("#fmt-current")).toHaveText(".txt");
   dl = page.waitForEvent("download");
   await page.keyboard.press("ControlOrMeta+s");
@@ -50,6 +52,18 @@ test("Cmd/Ctrl+S downloads in the chosen format, and the format is remembered", 
   expect(await readFile((await file.path())!, "utf8")).toContain("We walked to the harbor.");
   await page.reload();
   await expect(page.locator("#fmt-current")).toHaveText(".txt");
+});
+
+test("picking a format in Export's card doesn't change Export's width", async ({ page }) => {
+  await openWithDraft(page, CLEAN);
+  await page.evaluate(() => document.fonts.ready); // measure in the final font
+  const width = async () => (await cmd(page, "download").boundingBox())!.width;
+  const md = await width();
+  await cmd(page, "download").hover();
+  await cmd(page, "format-txt").click();
+  await expect(page.getByRole("button", { name: "Export .txt" })).toBeVisible();
+  await expect(page.locator('[data-cmd="format-txt"]')).toHaveAttribute("aria-pressed", "true");
+  expect(await width()).toBe(md);
 });
 
 test("Cmd/Ctrl+C with nothing selected copies the whole draft", async ({ page, context, browserName }) => {
