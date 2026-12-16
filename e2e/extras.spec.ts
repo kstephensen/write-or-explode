@@ -23,7 +23,7 @@ test("a long prompt wraps so all of it shows, and stays one line of text", async
   expect(scroll).toBeLessThanOrEqual(client + 1);
 });
 
-test("the home page explains the app and links Privacy and Terms, signed out", async ({ page }) => {
+test("the home page explains the app and links Privacy, Terms and the source, signed out", async ({ page }) => {
   await open(page);
   const about = page.getByRole("region", { name: "About Write or Explode" });
   await expect(about).toBeVisible();
@@ -31,6 +31,9 @@ test("the home page explains the app and links Privacy and Terms, signed out", a
   await expect(about).toContainText("Save to Drive");
   await expect(page.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+  const source = page.getByRole("link", { name: "Source" });
+  await expect(source).toHaveAttribute("href", "https://github.com/kstephensen/write-or-explode");
+  await expect(source).toHaveAttribute("target", "_blank");
 });
 
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("woe.settings")!));
