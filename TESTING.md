@@ -177,6 +177,17 @@ With Hardcore **on**, type a few words, then try each of these. After each one, 
 - [ ] `npm run dev` on its own and `dist/index.html` opened from disk: no requests to `/api/runs`, and the stats work as before.
 - [ ] After deploy, on writeorexplode.com: sign in on a phone and a laptop, finish a run on one, reload the other.
 
+## 11. Settings sync
+
+**Setup:** as for stats sync: `npm run dev:api`, two browsers signed in to the same Google account.
+
+- [ ] In browser 1, change the goal, grace and hardcore. `select data from user_prefs` shows them right away. Switch to browser 2's tab: the setup bar shows them. The prompt in browser 2 is unchanged.
+- [ ] Change the export format on the Done screen, and pick a Drive folder, in browser 1. Browser 2 has the same format and saves to the same folder.
+- [ ] Add a word in Fix typos in browser 1. `select word from dictionary_words` has it, and in browser 2 it's no longer a typo. Back in the review removes it from both.
+- [ ] DevTools → Network → Offline in browser 1, change a setting, then go back online: it's saved, and isn't replaced by the account's older copy.
+- [ ] Sign in with a new Google account in a browser with custom settings: the account starts with those settings.
+- [ ] Delete account: `select count(*) from user_prefs` and `from dictionary_words` are 0.
+
 ## Extras
 
 - [ ] **Random prompt** fills the title with a prompt, and repeated clicks give different prompts.

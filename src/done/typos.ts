@@ -42,6 +42,8 @@ export interface Typos {
   /** The writer typed: Auto-fix can no longer be undone. Returns whether it could have been. */
   dropUndo(): boolean;
   reviewOpen(): boolean;
+  /** The personal dictionary changed (the account's copy arrived): update the checker and recount. */
+  personalWordsChanged(added: string[], removed: string[]): void;
 }
 
 const canHighlight = typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
@@ -267,5 +269,12 @@ export function createTypos(deps: TyposDeps): Typos {
       return had;
     },
     reviewOpen: () => review.isOpen,
+    personalWordsChanged(added, removed) {
+      // Not loaded yet: it reads the dictionary when it loads.
+      if (!checker || added.length + removed.length === 0) return;
+      added.forEach((w) => checker!.add(w));
+      removed.forEach((w) => checker!.remove(w));
+      if (!review.isOpen) scheduleCount();
+    },
   };
 }

@@ -10,6 +10,7 @@ import { disconnectDrive, driveToken } from "./drive";
 import { googleKeys } from "./google";
 import { error, guardMutation } from "./http";
 import { authCallback, startAuth } from "./oauth";
+import { getPrefs, putPrefs } from "./prefs";
 import { getRuns, postRuns } from "./runs";
 
 interface Route {
@@ -27,6 +28,8 @@ export const routes: Route[] = [
   { method: "DELETE", path: API_PATHS.me, handler: deleteMe },
   { method: "GET", path: API_PATHS.runs, handler: getRuns },
   { method: "POST", path: API_PATHS.runs, handler: postRuns },
+  { method: "GET", path: API_PATHS.prefs, handler: getPrefs },
+  { method: "PUT", path: API_PATHS.prefs, handler: putPrefs },
   { method: "POST", path: API_PATHS.driveToken, handler: driveToken },
   { method: "DELETE", path: API_PATHS.drive, handler: disconnectDrive },
 ];

@@ -7,6 +7,7 @@
  */
 import { readJSON, remove, writeJSON } from "../lib/storage";
 import { KEYS } from "../lib/keys";
+import { prefsEdited } from "../lib/prefsEvents";
 
 export { DRIVE_SCOPE } from "../../shared/google";
 /** OAuth web client ID. Public: it's sent to Google in the browser anyway. */
@@ -75,10 +76,12 @@ export function loadChosenFolder(storage?: Storage): DriveFolder | null {
 
 export function saveChosenFolder(f: DriveFolder, storage?: Storage): void {
   writeJSON(KEYS.driveFolder, { id: f.id, name: f.name }, storage);
+  prefsEdited();
 }
 
 export function clearChosenFolder(storage?: Storage): void {
   remove(KEYS.driveFolder, storage);
+  prefsEdited();
 }
 
 // ---------- REST ----------

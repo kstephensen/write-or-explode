@@ -1,4 +1,5 @@
 import type { Page, Request } from "@playwright/test";
+import type { PrefsPut, PrefsWire } from "../shared/prefs";
 import type { RunWire } from "../shared/runs";
 
 // A stand-in for the /api Worker, so e2e tests never call Google or a real Worker. Sign-in is a
@@ -23,6 +24,8 @@ export interface Api {
   driveToken?: Reply[];
   /** /api/runs: an in-memory account. Forced answers are used first, in order. */
   runs?: { stored?: RunWire[]; get?: Reply[]; post?: Reply[]; holdPost?: Promise<void> };
+  /** /api/prefs: an in-memory account's settings and dictionary. */
+  prefs?: { prefs?: PrefsWire | null; words?: string[] };
 }
 
 /** Stub Google and /api, and record what the page sends. */
@@ -34,6 +37,7 @@ export function stub(api: Api) {
   /** Set by a successful trip to Google: /api/me answers with this from then on. */
   let signedInAs: typeof ADA | null = null;
   const stored = [...(api.runs?.stored ?? [])];
+  const prefs = { prefs: api.prefs?.prefs ?? null, words: new Set(api.prefs?.words ?? []) };
   const meQueue = Array.isArray(api.me) ? [...api.me] : null;
   const json = (status: number, body?: unknown) => ({
     status,
@@ -92,6 +96,15 @@ export function stub(api: Api) {
           return route.fulfill(json(200, { inserted, rejected: [] }));
         }
       }
+      if (path === "/api/prefs" && api.prefs) {
+        if (req.method() === "PUT") {
+          const body = req.postDataJSON() as PrefsPut;
+          if (body.prefs) prefs.prefs = body.prefs;
+          body.words?.remove.forEach((w) => prefs.words.delete(w));
+          body.words?.add.forEach((w) => prefs.words.add(w));
+        }
+        return route.fulfill(json(200, { prefs: prefs.prefs, words: [...prefs.words].sort() }));
+      }
       return route.fulfill(json(404, { error: "not_found" }));
     });
   };
@@ -99,5 +112,7 @@ export function stub(api: Api) {
   const posted = () => sent.filter((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/runs").map((r) => (r.postDataJSON() as { runs: RunWire[] }).runs);
   /** Trips to Google's sign-in, in order. */
   const authStarts = () => sent.filter((r) => new URL(r.url()).pathname === "/api/auth/google").map((r) => new URL(r.url()));
-  return { setup, sent, stored, posted, authStarts, gisRequests: () => gisRequests, googleRequests: () => googleRequests };
+  /** The bodies of each PUT /api/prefs so far. */
+  const prefsPuts = () => sent.filter((r) => r.method() === "PUT" && new URL(r.url()).pathname === "/api/prefs").map((r) => r.postDataJSON() as PrefsPut);
+  return { setup, sent, stored, prefs, prefsPuts, posted, authStarts, gisRequests: () => gisRequests, googleRequests: () => googleRequests };
 }

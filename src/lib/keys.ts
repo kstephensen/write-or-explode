@@ -18,6 +18,8 @@ export const KEYS = {
   dictionary: "woe.dictionary",
   /** Per-account sync bookkeeping: last pull time and account epoch (account/sync.ts). */
   sync: "woe.sync",
+  /** Settings and dictionary changes that failed to save to the account, to retry (account/prefsSync.ts). */
+  prefsSync: "woe.prefsSync",
   /** Export as .md or .txt (done/screen.ts). */
   downloadFormat: "woe.downloadFormat",
   /** The Drive folder picked for saves (drive/api.ts). */
