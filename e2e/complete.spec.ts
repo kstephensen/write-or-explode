@@ -111,7 +111,8 @@ test("download creates a correctly named .md with an H1 title", async ({ page })
 
 test("download .txt without a title is named draft", async ({ page }) => {
   await winWordsGoal(page);
-  await cmd(page, "format").click(); // switch to .txt
+  await cmd(page, "download").hover(); // the format card
+  await cmd(page, "format-txt").click();
   await expect(page.locator("#fmt-current")).toHaveText(".txt");
   const [download] = await Promise.all([page.waitForEvent("download"), cmd(page, "download").click()]);
   expect(download.suggestedFilename()).toMatch(/^\d{4}-\d{2}-\d{2}-draft\.txt$/);
@@ -140,7 +141,7 @@ test("a new draft with an unexported one asks first, in the bar", async ({ page 
   await cmd(page, "new").click();
   const dialog = page.getByRole("dialog", { name: "Start a new draft?" });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("hasn’t been copied, downloaded or saved to Drive");
+  await expect(dialog).toContainText("hasn’t been copied, exported or saved to Drive");
   await cmd(page, "stay").click(); // keep editing
   await expect(dialog).toBeHidden();
   await expect(page.locator("#final")).toBeVisible();
@@ -178,6 +179,15 @@ test("an in-progress draft is never persisted", async ({ page }) => {
   expect(stored).not.toContain("secret");
   await page.reload();
   await expectHome(page);
+});
+
+test("after exporting, a reload starts from a blank prompt too", async ({ page }) => {
+  await winWordsGoal(page, "An old prompt");
+  await expect(page.locator("#complete-title")).toHaveText("An old prompt");
+  await cmd(page, "download").click();
+  await page.reload();
+  await expectHome(page);
+  await expect(page.locator("#title")).toHaveValue("");
 });
 
 test("New draft starts from a blank prompt", async ({ page }) => {

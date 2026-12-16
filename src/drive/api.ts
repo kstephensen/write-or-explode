@@ -59,7 +59,7 @@ export function isDriveOrigin(loc: Pick<Location, "protocol" | "hostname">): boo
 
 /** Plain words for a failed Drive request. */
 export function describeError(status: number | undefined, saveKeys = "⌘⇧S"): string {
-  if (status === undefined) return "Couldn’t reach Google Drive. Check your connection, or download instead.";
+  if (status === undefined) return "Couldn’t reach Google Drive. Check your connection, or export instead.";
   if (status === 401) return `Your Google sign-in ran out. Press ${saveKeys} to sign in again.`;
   if (status === 429 || status >= 500) return "Google Drive is busy. Try again in a moment.";
   return `Drive didn’t save it (error ${status}). Your draft is still here.`;

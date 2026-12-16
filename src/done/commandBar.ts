@@ -1,16 +1,17 @@
 /**
  * The Done screen's command bar: a quiet row of keyboard hints along the
- * bottom (fix typos, copy, download, save to Drive, new draft). The step you're on is
+ * bottom (fix typos, copy, export, save to Drive, new draft). The step you're on is
  * highlighted: fixing typos, then exporting, then starting a new draft.
  */
-import { hoverCard } from "../lib/hoverCard";
+import { hoverCard, type HoverCard } from "../lib/hoverCard";
 
 export type Command =
   | "autofix"
   | "review"
   | "copy"
   | "download"
-  | "format"
+  | "format-md"
+  | "format-txt"
   | "new"
   | "copy-new"
   | "download-new"
@@ -91,10 +92,8 @@ export class CommandBar {
   private readonly confirmDialog = $<HTMLDialogElement>("#new-confirm");
   private _confirming = false;
 
-  private previewTimer: ReturnType<typeof setTimeout> | undefined;
   private messageTimer: ReturnType<typeof setTimeout> | undefined;
-  private hovering = false;
-  private showPreview: () => void = () => {};
+  private readonly fixCard: HoverCard;
 
   constructor(
     run: (cmd: Command) => void,
@@ -107,7 +106,7 @@ export class CommandBar {
     });
     // Keep focus (and the caret) in the draft when a command is clicked.
     this.root.addEventListener("mousedown", (e) => {
-      if ((e.target as HTMLElement).closest(".cmd, button.pop-link")) e.preventDefault();
+      if ((e.target as HTMLElement).closest(".cmd, button.pop-link, .format-option")) e.preventDefault();
     });
     this.root.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-cmd]");
@@ -126,38 +125,9 @@ export class CommandBar {
     });
 
     // Hover (or focus) Auto-fix to skim what it will change, and untick mistakes.
-    const wrap = $("#autofix-wrap");
-    const preview = $("#fix-preview");
-    const showPreview = () => {
-      clearTimeout(this.previewTimer);
-      if ($("#fix-list").children.length) preview.hidden = false;
-    };
-    const hidePreview = (delay: number) => {
-      clearTimeout(this.previewTimer);
-      this.previewTimer = setTimeout(() => {
-        if (!this.hovering && !wrap.contains(document.activeElement)) {
-          preview.hidden = true;
-          onPeek(null);
-        }
-      }, delay);
-    };
-    this.showPreview = showPreview;
-    wrap.addEventListener("mouseenter", () => {
-      this.hovering = true;
-      showPreview();
-    });
-    wrap.addEventListener("mouseleave", () => {
-      this.hovering = false;
-      hidePreview(250);
-    });
-    wrap.addEventListener("focusin", showPreview);
-    wrap.addEventListener("focusout", () => hidePreview(0));
-    wrap.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !preview.hidden) {
-        e.stopPropagation();
-        preview.hidden = true;
-        onPeek(null);
-      }
+    this.fixCard = hoverCard($("#autofix-wrap"), $("#fix-preview"), {
+      canShow: () => $("#fix-list").children.length > 0,
+      onClose: () => onPeek(null),
     });
     // Point at (or Tab to) a row to see that typo marked in the draft.
     const list = $("#fix-list");
@@ -171,6 +141,8 @@ export class CommandBar {
       if (!list.contains(e.relatedTarget as Node)) onPeek(null);
     });
 
+    // Hover (or focus) Export to pick its format.
+    hoverCard($("#export-group", this.root), $("#format-preview", this.root));
     // Hover (or focus) Save to Drive to see where it saves, open that folder, or change it.
     hoverCard($("#drive-group", this.root), $("#drive-preview", this.root));
     $("#fix-list").addEventListener("change", (e) => {
@@ -213,8 +185,7 @@ export class CommandBar {
         }),
       );
     }
-    if (!items.length) $("#fix-preview").hidden = true;
-    else if (this.hovering) this.showPreview();
+    this.fixCard.refresh();
   }
 
   get confirming(): boolean {
@@ -267,16 +238,15 @@ export class CommandBar {
     save.setAttribute("aria-disabled", String(d.busy));
     save.classList.toggle("busy", d.busy);
     $("#confirm-why", this.confirmDialog).textContent = d.available
-      ? "This one hasn’t been copied, downloaded or saved to Drive yet."
-      : "This one hasn’t been copied or downloaded yet.";
+      ? "This one hasn’t been copied, exported or saved to Drive yet."
+      : "This one hasn’t been copied or exported yet.";
   }
 
   setFormat(format: "md" | "txt"): void {
     $("#fmt-current").textContent = `.${format}`;
-    const other = format === "md" ? "txt" : "md";
-    const btn = $("#fmt-other");
-    btn.textContent = `.${other}`;
-    btn.title = `Download as .${other} instead`;
+    this.root.querySelectorAll<HTMLElement>(".format-option").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.cmd === `format-${format}`));
+    });
   }
 
   /**

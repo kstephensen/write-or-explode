@@ -213,7 +213,8 @@ test("the message fades, the card still links the folder, and saving again needs
 test(".txt for Download doesn't change Drive: it's still a Google Doc", async ({ page }) => {
   const requests = await mockGoogle(page);
   await openWithDraft(page);
-  await cmd(page, "format").click();
+  await cmd(page, "download").hover(); // the format card
+  await cmd(page, "format-txt").click();
   await cmd(page, "drive").click();
   await expect(msg(page)).toContainText("Saved");
   const meta = metadata(uploads(requests)[0]);
@@ -359,7 +360,7 @@ for (const [mode, text] of [
 test("when Google's script can't load, it says so", async ({ page }) => {
   await openWithDraft(page); // Google is blocked by default
   await cmd(page, "drive").click();
-  await expect(msg(page)).toHaveText("Couldn’t reach Google. Check your connection, or download instead.");
+  await expect(msg(page)).toHaveText("Couldn’t reach Google. Check your connection, or export instead.");
   await expectText(page.locator("#final"), DRAFT);
 });
 
@@ -380,12 +381,23 @@ test("an expired sign-in asks again on the next press", async ({ page }) => {
   expect(await gis(page)).toBe(2);
 });
 
+test("only one card is open at a time: moving from Export to Save to Drive swaps them at once", async ({ page }) => {
+  await mockGoogle(page);
+  await openWithDraft(page);
+  await cmd(page, "download").hover();
+  await expect(page.locator("#format-preview")).toBeVisible();
+  await cmd(page, "drive").hover();
+  await expect(page.locator("#drive-preview")).toBeVisible();
+  // No waiting: Export's card must already be gone, not lingering on its close delay.
+  expect(await page.locator("#format-preview").isHidden()).toBe(true);
+});
+
 test("offline, it says so without opening Google", async ({ page, context }) => {
   await mockGoogle(page);
   await openWithDraft(page);
   await context.setOffline(true);
   await cmd(page, "drive").click();
-  await expect(msg(page)).toHaveText("You’re offline. Download instead.");
+  await expect(msg(page)).toHaveText("You’re offline. Export instead.");
   expect(await gis(page)).toBe(0);
   await context.setOffline(false);
 });
@@ -396,7 +408,7 @@ test("Cmd/Ctrl+S still downloads, without touching Drive", async ({ page }) => {
   const dl = page.waitForEvent("download");
   await page.keyboard.press("ControlOrMeta+s");
   await dl;
-  await expect(msg(page)).toContainText("Downloaded");
+  await expect(msg(page)).toContainText("Exported");
   expect(requests).toHaveLength(0);
   expect(await gis(page)).toBe(0);
 });
@@ -406,7 +418,7 @@ test("the new-draft card offers Drive: it saves, then starts a new draft", async
   await openWithDraft(page);
   await page.keyboard.press("ControlOrMeta+Enter");
   const card = page.locator("#new-confirm");
-  await expect(card).toContainText("hasn’t been copied, downloaded or saved to Drive yet");
+  await expect(card).toContainText("hasn’t been copied, exported or saved to Drive yet");
   await expect(cmd(page, "drive-new")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+Shift+S");
   await expectHome(page);
@@ -440,7 +452,7 @@ test("Drive is hidden where Google doesn't know the address", async ({ page, bas
   await expect(page.getByRole("heading", { name: "Done." })).toBeVisible();
   await expect(page.locator("#drive-group")).toBeHidden();
   await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(page.locator("#new-confirm")).toContainText("hasn’t been copied or downloaded yet");
+  await expect(page.locator("#new-confirm")).toContainText("hasn’t been copied or exported yet");
   await expect(cmd(page, "drive-new")).toBeHidden();
   await page.keyboard.press("ControlOrMeta+Shift+S");
   await expect(page.locator("#new-confirm")).toBeVisible(); // nothing happened

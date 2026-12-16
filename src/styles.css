@@ -1410,11 +1410,6 @@ body.reviewing {
   font-size: 11px;
 }
 
-.cmd-small {
-  color: var(--fg-faint);
-  margin-left: -0.7rem;
-}
-
 .cmd.busy {
   cursor: progress;
   opacity: 0.6;
@@ -1540,6 +1535,72 @@ body.reviewing {
 .pop-head,
 .pop-foot {
   color: var(--fg-faint);
+}
+
+/* ----- Export format card ----- */
+
+.export-wrap {
+  position: relative;
+}
+
+/* The format sits in a slot as wide as the widest of its names (hidden sizers), so picking one doesn't resize Export. */
+.fmt-slot {
+  display: inline-grid;
+}
+
+.fmt-slot > * {
+  grid-area: 1 / 1;
+}
+
+.fmt-sizer {
+  visibility: hidden;
+}
+
+.format-preview {
+  left: 0;
+  min-width: 12rem;
+}
+
+.format-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.format-option {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  padding: 0.22rem 0.2rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--fg-dim);
+  text-align: left;
+  cursor: pointer;
+}
+
+.format-option:hover,
+.format-option:focus-visible {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--fg);
+}
+
+.format-option[aria-pressed="true"] {
+  color: var(--fg);
+}
+
+.format-option[aria-pressed="true"]::after {
+  content: "✓";
+  margin-left: auto;
+  padding-left: 1rem;
+  color: var(--ok);
+}
+
+.format-ext {
+  min-width: 2.5em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ----- Save to Drive card ----- */

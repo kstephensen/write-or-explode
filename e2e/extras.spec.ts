@@ -121,6 +121,7 @@ test("stats show streak and words this week after a session", async ({ page }) =
   await editor(page).pressSequentially(words(50));
   await page.locator('[data-cmd="download"]').click();
   await page.locator('[data-cmd="new"]').click();
+  await page.mouse.move(0, 0); // off New draft, which can sit right where the streak line appears
   await expect(page.locator("#stats")).toHaveText("1 day streak · 50 words this week");
 
   // Point at the streak line: the card shows the last 26 weeks, with today shaded.

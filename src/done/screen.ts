@@ -1,6 +1,6 @@
 /**
  * The Done screen: the finished draft, editable, with the command bar to fix typos, copy,
- * download, save to Drive or start a new draft. Owns the draft and whether it's been exported;
+ * export, save to Drive or start a new draft. Owns the draft and whether it's been exported;
  * typos.ts and drive.ts handle those two parts of the bar.
  */
 import { visibleHistory } from "../account/sync";
@@ -173,7 +173,7 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
       setMessage("Copied ✓", "ok");
       return true;
     } catch {
-      setMessage("Couldn’t copy automatically. Select the text and copy it, or download it instead.", "error");
+      setMessage("Couldn’t copy automatically. Select the text and copy it, or export it instead.", "error");
       return false;
     }
   }
@@ -183,7 +183,7 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
     const name = draftFilename(draft.title, new Date(draft.completedAt), format);
     downloadText(draftFileContent(finalText(), draft.title, format), name, format);
     markExported();
-    setMessage(`Downloaded ${name} ✓`, "ok");
+    setMessage(`Exported ${name} ✓`, "ok");
   }
 
   // ----- New draft -----
@@ -193,7 +193,6 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
     drive.reset();
     bar.setConfirming(false);
     clearCompletedDraft();
-    // A new piece starts from a blank prompt.
     deps.onNewDraft();
   }
 
@@ -215,8 +214,9 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
         return;
       case "download":
         return download();
-      case "format":
-        format = format === "md" ? "txt" : "md";
+      case "format-md":
+      case "format-txt":
+        format = cmd === "format-md" ? "md" : "txt";
         writeJSON(KEYS.downloadFormat, format);
         bar.setFormat(format);
         return;
