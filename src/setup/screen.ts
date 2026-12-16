@@ -9,7 +9,8 @@ import { hoverCard } from "../lib/hoverCard";
 import { renderStatsCard } from "../stats/card";
 import { chartData, currentStreak, wordsThisWeek } from "../stats/stats";
 import prompts from "./prompts.json";
-import { goalAmount, LIMITS, loadSettings, normalizeSettings, saveSettings, type GoalType, type Settings } from "./settings";
+import { goalAmount, loadSettings, normalizeSettings, saveSettings, type Settings } from "./settings";
+import { LIMITS, type GoalType } from "../../shared/prefs";
 
 export interface SetupScreenDeps {
   /** The settings changed on the home page (already saved). */
@@ -31,6 +32,8 @@ export interface SetupScreen {
   clearPrompt(): void;
   /** Redraw the streak line (stats sync calls this when runs arrive). */
   renderStats(): void;
+  /** The saved settings changed (the account's arrived): show them, or wait until writing ends. */
+  reload(): void;
 }
 
 /** "1–180", kept on one line (a word joiner on each side of the dash). */
@@ -51,6 +54,8 @@ export function createSetupScreen(deps: SetupScreenDeps): SetupScreen {
 
   let settings: Settings = loadSettings();
   let lastPrompt = -1;
+  /** Settings arrived while writing: show them once it ends. */
+  let reloadDue = false;
 
   /** The prompt is a one-line value in a textarea, so a long one wraps into view. Keep it to one line, sized to its text. */
   function fitTitle(): void {
@@ -205,6 +210,18 @@ export function createSetupScreen(deps: SetupScreenDeps): SetupScreen {
     if (moved >= 4) form.classList.remove("tips-off");
   });
 
+  function reload(): void {
+    if (titleInput.readOnly) {
+      reloadDue = true;
+      return;
+    }
+    reloadDue = false;
+    // The prompt isn't synced: keep what's in the box, even mid-typing.
+    settings = { ...loadSettings(), title: titleInput.value };
+    render();
+    deps.onChange(settings);
+  }
+
   function setLocked(locked: boolean): void {
     titleInput.readOnly = locked;
     titleInput.tabIndex = locked ? -1 : 0;
@@ -221,6 +238,7 @@ export function createSetupScreen(deps: SetupScreenDeps): SetupScreen {
       setLocked(false);
       fitTitle();
       renderStats(); // a run may have just ended
+      if (reloadDue) reload();
     },
     clearPrompt() {
       settings = { ...settings, title: "" };
@@ -228,5 +246,6 @@ export function createSetupScreen(deps: SetupScreenDeps): SetupScreen {
       render();
     },
     renderStats,
+    reload,
   };
 }

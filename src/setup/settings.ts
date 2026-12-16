@@ -1,6 +1,6 @@
 import { KEYS } from "../lib/keys";
-
-export type GoalType = "minutes" | "words";
+import { prefsEdited } from "../lib/prefsEvents";
+import { LIMITS, type GoalType } from "../../shared/prefs";
 
 export interface Settings {
   goalType: GoalType;
@@ -11,12 +11,6 @@ export interface Settings {
   hideText: boolean;
   title: string;
 }
-
-export const LIMITS = {
-  minutes: { min: 1, max: 180 },
-  words: { min: 50, max: 5000 },
-  graceSeconds: { min: 3, max: 15 },
-} as const;
 
 export const DEFAULT_SETTINGS: Settings = {
   goalType: "minutes",
@@ -68,4 +62,5 @@ export function saveSettings(s: Settings, storage: Storage = localStorage): void
   } catch {
     /* storage full or disabled: settings just won't persist */
   }
+  prefsEdited();
 }

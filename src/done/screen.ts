@@ -15,6 +15,7 @@ import { createDriveActions } from "./drive";
 import { copyText, downloadText, draftFileContent, draftFilename, type DownloadFormat } from "./export";
 import { createTypos } from "./typos";
 import { KEYS } from "../lib/keys";
+import { prefsEdited } from "../lib/prefsEvents";
 
 export interface DoneScreenDeps {
   /** The draft was let go: show the start page for a new one. */
@@ -32,6 +33,8 @@ export interface DoneScreen {
   reviewOpen(): boolean;
   /** The account spot has settled on who's signed in. */
   accountSettled(): void;
+  /** The account's settings arrived: show its export format, and spellcheck with its dictionary. */
+  prefsApplied(words: { added: string[]; removed: string[] }): void;
 }
 
 export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
@@ -142,7 +145,8 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
     (key, included) => typos.toggleFix(key, included),
     (key) => typos.peek(key),
   );
-  let format: DownloadFormat = readJSON<DownloadFormat>(KEYS.downloadFormat, "md") === "txt" ? "txt" : "md";
+  const savedFormat = (): DownloadFormat => (readJSON<DownloadFormat>(KEYS.downloadFormat, "md") === "txt" ? "txt" : "md");
+  let format = savedFormat();
   bar.setFormat(format);
 
   // Creates the Fix typos review, whose keyboard handler must come before this screen's (below).
@@ -218,6 +222,7 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
       case "format-txt":
         format = cmd === "format-md" ? "md" : "txt";
         writeJSON(KEYS.downloadFormat, format);
+        prefsEdited();
         bar.setFormat(format);
         return;
       case "new":
@@ -304,5 +309,10 @@ export function createDoneScreen(deps: DoneScreenDeps): DoneScreen {
     show: showComplete,
     reviewOpen: () => typos.reviewOpen(),
     accountSettled: () => drive.accountSettled(),
+    prefsApplied(words) {
+      format = savedFormat();
+      bar.setFormat(format);
+      typos.personalWordsChanged(words.added, words.removed);
+    },
   };
 }

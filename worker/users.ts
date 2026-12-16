@@ -46,7 +46,7 @@ export async function upsertUser(db: D1Database, p: GoogleProfile, now: number):
  * addition to ON DELETE CASCADE. A test checks this list against the real schema, so a new
  * table that stores user data (stats sync, the feed) fails the tests until it's added here.
  */
-export const USER_DATA_TABLES = ["auth_sessions", "drive_credentials", "runs"] as const;
+export const USER_DATA_TABLES = ["auth_sessions", "dictionary_words", "drive_credentials", "runs", "user_prefs"] as const;
 
 /** Delete the user and all their data, in one batch (D1 runs a batch as a transaction). */
 export async function deleteUser(db: D1Database, userId: string): Promise<void> {

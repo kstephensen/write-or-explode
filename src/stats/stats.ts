@@ -1,5 +1,5 @@
 import { newId, stableId } from "./ids";
-import type { GoalType } from "../setup/settings";
+import type { GoalType } from "../../shared/prefs";
 import { readJSON, writeJSON } from "../lib/storage";
 import { isoDate } from "../lib/text";
 import { KEYS } from "../lib/keys";

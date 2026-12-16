@@ -2,6 +2,7 @@
  * The /api contract, used by the app and the Worker: the paths, what each one answers with,
  * and every error code. The sign-in paths are in google.ts; the run format is in runs.ts.
  */
+import type { PrefsWire } from "./prefs";
 import type { RunWire } from "./runs";
 
 export const API_PATHS = {
@@ -11,6 +12,8 @@ export const API_PATHS = {
   session: "/api/session",
   /** GET: a page of the account's runs. POST: store some. */
   runs: "/api/runs",
+  /** GET: the account's settings and dictionary words. PUT: save a change. */
+  prefs: "/api/prefs",
   /** POST: a Drive access token for the signed-in person. */
   driveToken: "/api/drive/token",
   /** DELETE: disconnect Google Drive. */
@@ -57,6 +60,14 @@ export interface RunsPostResponse {
   inserted: number;
   /** Ids of runs that failed validation and weren't stored. */
   rejected: string[];
+}
+
+/** GET or PUT /api/prefs, 200. */
+export interface PrefsResponse {
+  /** null until the account first saves its settings. */
+  prefs: PrefsWire | null;
+  /** The personal dictionary, sorted. */
+  words: string[];
 }
 
 /** Every `error` code the Worker answers with. */

@@ -31,7 +31,7 @@ export interface RequestOptions {
 
 export interface Api {
   /** Resolves with any HTTP answer, whatever its status. Rejects with ApiUnreachable when there's none. */
-  request(method: "GET" | "POST" | "DELETE", path: string, opts?: RequestOptions): Promise<ApiResult>;
+  request(method: "GET" | "POST" | "PUT" | "DELETE", path: string, opts?: RequestOptions): Promise<ApiResult>;
 }
 
 /** `fetchImpl` is for tests. Default: the page's fetch (looked up per call, so tests can stub it). */

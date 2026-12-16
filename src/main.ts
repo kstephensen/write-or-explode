@@ -10,6 +10,7 @@
  */
 import "./styles.css";
 import { initAccount } from "./account/account";
+import { initPrefsSync } from "./account/prefsSync";
 import { initSync } from "./account/sync";
 import { $ } from "./app/dom";
 import { createDoneScreen } from "./done/screen";
@@ -82,6 +83,12 @@ if (import.meta.env.DEV) {
 
 installIcons();
 initSync({ onChange: setup.renderStats });
+initPrefsSync({
+  onApplied: (words) => {
+    setup.reload();
+    done.prefsApplied(words);
+  },
+});
 void initAccount($("#account")).then(() => done.accountSettled());
 
 setup.render();

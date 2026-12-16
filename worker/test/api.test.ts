@@ -237,6 +237,8 @@ describe("DELETE /api/me (delete account)", () => {
     await env.DB.prepare(
       "INSERT INTO runs (user_id, id, ended_at, local_date, goal_type, goal_amount, words, won, created_at) VALUES ('1234567890', 'r1', 0, '2026-12-14', 'words', 100, 120, 1, 0)",
     ).run();
+    await env.DB.prepare("INSERT INTO user_prefs (user_id, data, updated_at) VALUES ('1234567890', '{}', 0)").run();
+    await env.DB.prepare("INSERT INTO dictionary_words (user_id, word, added_at) VALUES ('1234567890', 'Ada', 0)").run();
     for (const t of withUserId) expect(await count(`SELECT count(*) AS n FROM ${t} WHERE user_id = ?`, "1234567890"), t).toBeGreaterThan(0);
     await call(req("DELETE", `${PROD}/api/me`, { cookie }));
     for (const t of withUserId) expect(await count(`SELECT count(*) AS n FROM ${t} WHERE user_id = ?`, "1234567890"), t).toBe(0);
@@ -268,6 +270,8 @@ describe("schema", () => {
     await env.DB.prepare(
       "INSERT INTO runs (user_id, id, ended_at, local_date, goal_type, goal_amount, words, won, created_at) VALUES ('1234567890', 'r1', 0, '2026-12-14', 'words', 100, 120, 1, 0)",
     ).run();
+    await env.DB.prepare("INSERT INTO user_prefs (user_id, data, updated_at) VALUES ('1234567890', '{}', 0)").run();
+    await env.DB.prepare("INSERT INTO dictionary_words (user_id, word, added_at) VALUES ('1234567890', 'Ada', 0)").run();
     await env.DB.prepare("DELETE FROM users").run();
     expect(await count("SELECT count(*) AS n FROM auth_sessions")).toBe(0);
     expect(await count("SELECT count(*) AS n FROM runs")).toBe(0);

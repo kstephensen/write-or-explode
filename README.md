@@ -201,7 +201,7 @@ src/review/             Fix typos: review model (decisions, undo, apply) and key
 src/spell/              tokenizer, typo-aware ranking, nspell checker, lazy dictionary loader, personal dictionary
 src/drive/              Google Drive: REST calls, chosen folder, app folder fallback (api.ts); access
                         tokens from the Worker or Google's popup, and the folder Picker (auth.ts)
-src/account/            optional sign-in: the account spot (account.ts) and stats sync (sync.ts)
+src/account/            optional sign-in: the account spot (account.ts), stats sync (sync.ts) and settings sync (prefsSync.ts)
 src/stats/              history, streak, weekly words (stats.ts); run ids (ids.ts)
 src/lib/                shared helpers: the /api client, one timeout for every call (api.ts), every
                         localStorage/sessionStorage key (keys.ts), safe localStorage reads and writes
@@ -210,8 +210,9 @@ src/lib/                shared helpers: the /api client, one timeout for every c
 src/assets/             logo (96×96, shown at 2×), defused bomb, favicons
 shared/google.ts        Google client ID and sign-in origins (used by the app and the Worker)
 shared/runs.ts          the synced run format, its limits and validation (used by the app and the Worker)
+shared/prefs.ts         the synced settings and dictionary format, its limits and validation (used by the app and the Worker)
 shared/api.ts           the /api contract: paths, response shapes, error codes (used by the app and the Worker)
-worker/                 the Worker: /api routes, sign-in with Google (oauth.ts), sessions, accounts, runs, Drive tokens (drive.ts, crypto.ts); tests in worker/test
+worker/                 the Worker: /api routes, sign-in with Google (oauth.ts), sessions, accounts, runs, settings (prefs.ts), Drive tokens (drive.ts, crypto.ts); tests in worker/test
 migrations/             D1 database schema (SQL migrations)
 tests/                  unit tests (Vitest)
 e2e/                    browser tests (Playwright)
